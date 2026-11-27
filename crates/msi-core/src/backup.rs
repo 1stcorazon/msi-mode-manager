@@ -269,6 +269,26 @@ mod tests {
     }
 
     #[test]
+    fn undo_removes_values_created_in_a_new_key() {
+        let mut bundle = sample_bundle();
+        bundle.changes[0].before.msi_key_present = false;
+        bundle.changes[0].before.msisupported = None;
+        bundle.changes[0].before.message_number_limit = None;
+        bundle.changes[0].before.affinity_key_present = false;
+        bundle.changes[0].before.device_priority = None;
+        bundle.changes[0].after.msi = true;
+        bundle.changes[0].after.limit = Some(32);
+        bundle.changes[0].after.priority = 3;
+
+        let output = undo_reg_contents(&bundle);
+        assert!(output.contains("MessageSignaledInterruptProperties]"));
+        assert!(output.contains("\"MSISupported\"=-"));
+        assert!(output.contains("\"MessageNumberLimit\"=-"));
+        assert!(output.contains("Affinity Policy]"));
+        assert!(output.contains("\"DevicePriority\"=-"));
+    }
+
+    #[test]
     fn backup_roundtrip_writes_json_and_undo_file() {
         let root = std::env::temp_dir().join(format!(
             "msi-mode-manager-backup-test-{}",
