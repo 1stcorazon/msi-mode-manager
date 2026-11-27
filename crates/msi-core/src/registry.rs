@@ -92,6 +92,10 @@ fn apply_change_inner(change: &DeviceChange) -> Result<()> {
         )
         .map_err(Error::Registry)?;
 
+    apply_to_interrupt_key(change, &im)
+}
+
+pub(crate) fn apply_to_interrupt_key(change: &DeviceChange, im: &RegKey) -> Result<()> {
     let before = &change.before;
     let after = &change.after;
 
@@ -150,6 +154,10 @@ pub fn restore_snapshot(instance_id: &str, snapshot: &RegistrySnapshot) -> Resul
         )
         .map_err(Error::Registry)?;
 
+    restore_to_interrupt_key(snapshot, &im)
+}
+
+pub(crate) fn restore_to_interrupt_key(snapshot: &RegistrySnapshot, im: &RegKey) -> Result<()> {
     let msi_key = match im.open_subkey_with_flags(MSI_KEY, KEY_WRITE) {
         Ok(key) => Some(key),
         Err(_) if snapshot.msisupported.is_some() || snapshot.message_number_limit.is_some() => {
@@ -199,6 +207,11 @@ pub fn reset_device(instance_id: &str) -> Result<RegistrySnapshot> {
         )
         .map_err(Error::Registry)?;
 
+    reset_to_interrupt_key(&im)?;
+    Ok(snapshot)
+}
+
+pub(crate) fn reset_to_interrupt_key(im: &RegKey) -> Result<()> {
     if let Ok(key) = im.open_subkey_with_flags(MSI_KEY, KEY_WRITE) {
         delete_value_if_exists(&key, "MSISupported")?;
         delete_value_if_exists(&key, "MessageNumberLimit")?;
@@ -206,8 +219,7 @@ pub fn reset_device(instance_id: &str) -> Result<RegistrySnapshot> {
     if let Ok(key) = im.open_subkey_with_flags(AFFINITY_KEY, KEY_WRITE) {
         delete_value_if_exists(&key, "DevicePriority")?;
     }
-
-    Ok(snapshot)
+    Ok(())
 }
 
 pub fn validate_settings(settings: &MsiSettings) -> Result<()> {
@@ -269,5 +281,76 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(snapshot.settings().priority, 0);
+    }
+
+    #[test]
+    fn apply_and_restore_in_isolated_hive() {
+        use winreg::enums::HKEY_CURRENT_USER;
+
+        let unique = format!(
+            "test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        );
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let (tests, _) = hkcu
+            .create_subkey("Software\\MSI Mode Manager Tests")
+            .expect("create tests root");
+        let (root, _) = tests.create_subkey(&unique).expect("create test case");
+        let (parameters, _) = root
+            .create_subkey("Device Parameters")
+            .expect("create parameters key");
+        let (interrupts, _) = parameters
+            .create_subkey("Interrupt Management")
+            .expect("create interrupt key");
+
+        let (msi_key, _) = interrupts.create_subkey(MSI_KEY).expect("create MSI key");
+        msi_key
+            .set_value("MSISupported", &0u32)
+            .expect("seed MSI value");
+        drop(msi_key);
+
+        let before = snapshot_from_interrupt_key(&interrupts);
+        assert_eq!(before.msisupported, Some(0));
+
+        let change = DeviceChange {
+            instance_id: "PCI\\TEST\\0".into(),
+            name: "Test device".into(),
+            registry_path: "HKEY_LOCAL_MACHINE\\SYSTEM\\test".into(),
+            before: before.clone(),
+            after: MsiSettings {
+                msi: true,
+                limit: Some(16),
+                priority: 3,
+            },
+            risk: crate::model::Risk::Normal,
+        };
+
+        apply_to_interrupt_key(&change, &interrupts).expect("apply test change");
+        let applied = snapshot_from_interrupt_key(&interrupts);
+        assert_eq!(applied.msisupported, Some(1));
+        assert_eq!(applied.message_number_limit, Some(16));
+        assert_eq!(applied.device_priority, Some(3));
+
+        reset_to_interrupt_key(&interrupts).expect("reset test values");
+        let reset = snapshot_from_interrupt_key(&interrupts);
+        assert_eq!(reset.msisupported, None);
+        assert_eq!(reset.message_number_limit, None);
+        assert_eq!(reset.device_priority, None);
+
+        restore_to_interrupt_key(&before, &interrupts).expect("restore test snapshot");
+        let restored = snapshot_from_interrupt_key(&interrupts);
+        assert_eq!(restored.msisupported, Some(0));
+        assert_eq!(restored.message_number_limit, None);
+        assert_eq!(restored.device_priority, None);
+
+        drop(interrupts);
+        drop(parameters);
+        drop(root);
+        tests.delete_subkey_all(&unique).expect("remove test case");
+        let _ = hkcu.delete_subkey("Software\\MSI Mode Manager Tests");
     }
 }

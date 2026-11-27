@@ -37,6 +37,7 @@ Please also test the UI at 100% and 125% display scaling if your change affects 
 ## Registry safety
 
 - Do not add tests that write to the real `HKLM` registry.
+- Unit tests may use a uniquely named, cleaned-up `HKCU` key; never leave test keys behind.
 - Test apply/restore only on a disposable Windows VM or a non-critical device with a restore point.
 - Any new write path must go through `msi-core::registry`, validate the device instance, and create a backup first.
 - Never accept a raw registry path from the front-end/UI.

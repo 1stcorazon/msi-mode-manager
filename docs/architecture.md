@@ -99,7 +99,7 @@ No kernel driver, COM server, or Windows service is involved.
 ## Testing strategy
 
 - Pure unit tests for formatting, validation, backup serialization, and undo generation
-- Registry writes are not exercised by default tests; tests must never mutate the host registry
+- Apply/restore logic is tested against an isolated, uniquely named `HKCU\Software\MSI Mode Manager Tests` key; tests never touch `HKLM`
 - Manual hardware testing uses a non-critical device and a restore point
 - Release checks verify the executable imports only system DLLs and that launch/exit creates no application data
 

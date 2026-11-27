@@ -29,7 +29,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --locked
 ```
 
-Unit tests cover formatting, validation, backups, and undo-file generation. They do not modify the host registry. Do not add tests that write to `HKLM` without a disposable test hive or a dedicated Windows VM.
+Unit tests cover formatting, validation, backups, undo-file generation, and apply/restore logic. Registry write tests use a uniquely named, isolated `HKCU\Software\MSI Mode Manager Tests` key that is deleted after the test; they never touch `HKLM`. Do not add tests that write to the real `HKLM` tree without a disposable VM or hive.
 
 ## Release build
 
