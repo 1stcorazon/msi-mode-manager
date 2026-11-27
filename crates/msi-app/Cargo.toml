@@ -1,0 +1,27 @@
+[package]
+name = "msi-mode-manager"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Portable MSI mode manager for Windows"
+
+[[bin]]
+name = "msi-mode-manager"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow"] }
+egui = "0.37"
+egui_extras = "0.37"
+image = { version = "0.25", default-features = false, features = ["png"] }
+msi-core = { path = "../msi-core" }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winres = "0.1"

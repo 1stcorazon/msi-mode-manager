@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/1stcorazon/msi-mode-manager/tree/main/docs
+    about: Usage, safety, architecture, and troubleshooting.
+  - name: Security report
+    url: https://github.com/1stcorazon/msi-mode-manager/security/policy
+    about: Please report security-sensitive issues privately.

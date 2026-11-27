@@ -1,0 +1,94 @@
+name: Bug report
+description: Report a reproducible problem with MSI Mode Manager
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem.
+
+        **Do not attach a full registry export.** A small excerpt of the affected `Interrupt Management` key is enough.
+        For security issues, use the private reporting process in SECURITY.md instead.
+
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in the About dialog, for example v0.1.0.
+      placeholder: v0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      description: Run `winver` or copy the value from the About dialog's diagnostics.
+      placeholder: Windows 11 24H2, build 26100
+    validations:
+      required: true
+
+  - type: dropdown
+    id: elevated
+    attributes:
+      label: Running as administrator?
+      options:
+        - "Yes"
+        - "No"
+        - "Unsure"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device name and class
+      description: Do not include serial numbers or personal identifiers.
+      placeholder: Intel Wi-Fi 6 AX200, Net
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app as administrator
+        2. Select ...
+        3. Click ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include error text or a screenshot if useful.
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Paste the text from About → Copy diagnostics. Remove anything you consider private.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I have read the Safety documentation.
+          required: true
+        - label: I am not attaching a full registry export or unrelated personal data.
+          required: true

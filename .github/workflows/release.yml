@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    name: Build portable release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          $name = "msi-mode-manager-v$version-windows-x64"
+          New-Item -ItemType Directory -Force -Path $name | Out-Null
+          Copy-Item "target/release/msi-mode-manager.exe" "$name/"
+          Copy-Item "README.md" "$name/README.txt"
+          Copy-Item "LICENSE" "$name/"
+          Copy-Item "THIRD_PARTY_NOTICES.md" "$name/"
+          Compress-Archive -Path "$name/*" -DestinationPath "$name.zip" -Force
+          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content "$name.zip.sha256"
+          Get-Item "$name.zip" | Select-Object Name, Length
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "msi-mode-manager-*.zip"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            msi-mode-manager-*.zip
+            msi-mode-manager-*.zip.sha256
+          generate_release_notes: true

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="MSI Mode Manager icon">
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="#1f1f1f" stroke="#4cc2ff" stroke-width="5"/>
+  <circle cx="128" cy="128" r="44" fill="none" stroke="#4cc2ff" stroke-width="12"/>
+  <line x1="38" y1="128" x2="66" y2="128" stroke="#4cc2ff" stroke-width="12" stroke-linecap="round"/>
+  <line x1="190" y1="128" x2="218" y2="128" stroke="#4cc2ff" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="128" cy="128" r="16" fill="#4cc2ff"/>
+</svg>

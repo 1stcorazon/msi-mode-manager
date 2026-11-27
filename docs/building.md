@@ -1,0 +1,115 @@
+# Building
+
+## Prerequisites
+
+- Windows 10 or Windows 11, x64
+- [Rust](https://rustup.rs/) stable with the `x86_64-pc-windows-msvc` target
+- Visual Studio 2022 Build Tools with the **Desktop development with C++** workload
+  - MSVC compiler and linker
+  - Windows SDK (`rc.exe` is used to embed the icon and version info)
+- Git (optional, for cloning)
+
+The end-user executable is self-contained; these requirements are only for development.
+
+## Clone and run
+
+```powershell
+git clone https://github.com/1stcorazon/msi-mode-manager.git
+cd msi-mode-manager
+cargo run -p msi-mode-manager
+```
+
+The app is a GUI binary. A debug run writes `target\debug\msi-mode-manager.exe`. Applying changes requires launching it elevated.
+
+## Quality checks
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --locked
+```
+
+Unit tests cover formatting, validation, backups, and undo-file generation. They do not modify the host registry. Do not add tests that write to `HKLM` without a disposable test hive or a dedicated Windows VM.
+
+## Release build
+
+```powershell
+cargo build --release --locked
+```
+
+The release profile in `Cargo.toml` enables:
+
+- `opt-level = "s"`
+- fat LTO
+- one codegen unit
+- `panic = "abort"`
+- symbol stripping
+
+The workspace config statically links the MSVC CRT:
+
+```toml
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+```
+
+The portable executable is:
+
+```
+target\release\msi-mode-manager.exe
+```
+
+## Packaging a release
+
+The GitHub Actions release workflow does this automatically, but the manual equivalent is:
+
+```powershell
+$version = "0.1.0"
+$release = "msi-mode-manager-v$version-windows-x64"
+New-Item -ItemType Directory -Force $release | Out-Null
+Copy-Item target\release\msi-mode-manager.exe $release\
+Copy-Item README.md $release\README.txt
+Copy-Item LICENSE $release\
+Copy-Item THIRD_PARTY_NOTICES.md $release\
+Compress-Archive -Path $release\* -DestinationPath "$release.zip" -Force
+Get-FileHash "$release.zip" -Algorithm SHA256 |
+  ForEach-Object { "$($_.Hash)  $release.zip" } |
+  Set-Content "$release.zip.sha256"
+```
+
+The release artifact contains no installer, DLLs, runtime bootstrapper, or configuration.
+
+## Verifying portability
+
+Check the release executable's imports:
+
+```powershell
+& 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\<version>\bin\Hostx64\x64\dumpbin.exe' /dependents target\release\msi-mode-manager.exe
+```
+
+Only Windows system DLLs should appear. If a Visual C++ runtime DLL appears, the static CRT flag is not active.
+
+Manual footprint check:
+
+1. Launch the release exe from a clean folder.
+2. Browse and close.
+3. Confirm that no files were created next to it and no `%APPDATA%`/`%LOCALAPPDATA%` directory appeared.
+4. Apply a test change to a non-critical device; confirm only `backups\` is created.
+5. Delete the folder and confirm no startup item, service, or uninstall entry remains.
+
+## Code signing
+
+The project currently publishes unsigned binaries. Windows SmartScreen may warn. Every release includes SHA-256 checksums and GitHub build-provenance attestations. Builds can always be reproduced from source.
+
+If code signing becomes available (for example through an open-source signing program), it can be added to the release workflow without changing the application architecture.
+
+## Release checklist
+
+- [ ] Version updated in `Cargo.toml` and `CHANGELOG.md`
+- [ ] `cargo fmt`, Clippy, tests pass
+- [ ] Release build works with static CRT
+- [ ] Executable imports only system DLLs
+- [ ] Manual read-only and elevated smoke test on Windows 11
+- [ ] Apply/backup/restore tested on a non-critical device
+- [ ] No files created on launch/exit
+- [ ] ZIP contains README, LICENSE, notices
+- [ ] SHA-256 and provenance attestation published

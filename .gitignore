@@ -1,0 +1,10 @@
+/target/
+/dist/
+/backups/
+/reference/
+*.pdb
+*.ilk
+*.zip
+msi-mode-manager-v*/
+.DS_Store
+Thumbs.db
