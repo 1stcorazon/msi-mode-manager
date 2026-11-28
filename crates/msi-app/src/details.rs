@@ -265,22 +265,17 @@ fn overview(
             );
             ui.add_space(6.0);
 
-            let apply_recommendation = egui::Button::new(
-                RichText::new("Use recommended values")
-                    .size(11.5)
-                    .color(palette.accent),
+            if widgets::accent_outline_button(
+                ui,
+                widgets::Icon::Check,
+                "Use recommended values",
+                palette,
+                admin && !uses_recommendation,
             )
-            .fill(palette.accent.gamma_multiply(0.12))
-            .stroke(Stroke::new(1.0, palette.accent.gamma_multiply(0.35)))
-            .corner_radius(6)
-            .min_size(egui::Vec2::new(0.0, 26.0));
-
-            if ui
-                .add_enabled(admin && !uses_recommendation, apply_recommendation)
-                .on_hover_text(
-                    "Stages these settings for the selected device. You still need to review and apply the change.",
-                )
-                .clicked()
+            .on_hover_text(
+                "Stages these settings for the selected device. You still need to review and apply the change.",
+            )
+            .clicked()
             {
                 *use_recommended = true;
             }

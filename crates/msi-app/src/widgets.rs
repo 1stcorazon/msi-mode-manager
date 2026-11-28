@@ -10,6 +10,7 @@ pub enum ButtonKind {
     Primary,
     Secondary,
     Ghost,
+    AccentOutline,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,6 +143,28 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, palette: Palette, enabled: bool) -> 
     )
 }
 
+pub fn accent_outline_button(
+    ui: &mut Ui,
+    icon: Icon,
+    text: &str,
+    palette: Palette,
+    enabled: bool,
+) -> Response {
+    animated_button(
+        ui,
+        text,
+        Some(icon),
+        ButtonKind::AccentOutline,
+        palette,
+        enabled,
+        false,
+        28.0,
+        6,
+        0.0,
+        12.0,
+    )
+}
+
 pub fn filter_chip(ui: &mut Ui, text: &str, selected: bool, palette: Palette) -> Response {
     animated_button(
         ui,
@@ -239,6 +262,12 @@ fn animated_button(
             mix(palette.muted, palette.text, hover_t),
             None,
         ),
+        ButtonKind::AccentOutline => (
+            with_alpha(palette.accent, 0.08),
+            with_alpha(palette.accent, 0.18),
+            palette.accent,
+            Some(with_alpha(palette.accent, 0.35)),
+        ),
     };
 
     if selected {
@@ -252,7 +281,7 @@ fn animated_button(
     let fill = if press_t > 0.0 {
         let press_color = match kind {
             ButtonKind::Primary => Color32::BLACK,
-            ButtonKind::Secondary | ButtonKind::Ghost => palette.accent,
+            ButtonKind::Secondary | ButtonKind::Ghost | ButtonKind::AccentOutline => palette.accent,
         };
         mix(fill, press_color, 0.10 * press_t)
     } else {
