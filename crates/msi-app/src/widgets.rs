@@ -12,6 +12,7 @@ pub enum ButtonKind {
     Secondary,
     Ghost,
     AccentOutline,
+    Danger,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +27,7 @@ pub enum Icon {
     Check,
     Close,
     ChevronDown,
+    Delete,
 }
 
 impl Icon {
@@ -42,6 +44,7 @@ impl Icon {
             Self::Check => "\u{E73E}",
             Self::Close => "\u{E711}",
             Self::ChevronDown => "\u{E70D}",
+            Self::Delete => "\u{E74D}",
         }
     }
 }
@@ -268,6 +271,22 @@ pub fn secondary_icon_button(ui: &mut Ui, icon: Icon, text: &str, palette: Palet
     )
 }
 
+pub fn danger_icon_button(ui: &mut Ui, icon: Icon, text: &str, palette: Palette) -> Response {
+    animated_button(
+        ui,
+        text,
+        Some(icon),
+        ButtonKind::Danger,
+        palette,
+        true,
+        false,
+        30.0,
+        6,
+        0.0,
+        13.0,
+    )
+}
+
 pub fn ghost_icon_button(ui: &mut Ui, icon: Icon, text: &str, palette: Palette) -> Response {
     animated_button(
         ui,
@@ -433,6 +452,12 @@ fn animated_button(
                 palette.accent,
                 Some(with_alpha(palette.accent, 0.35)),
             ),
+            ButtonKind::Danger => (
+                palette.danger.gamma_multiply(0.10),
+                palette.danger.gamma_multiply(0.18),
+                palette.danger,
+                Some(palette.danger.gamma_multiply(0.35)),
+            ),
         }
     };
 
@@ -445,6 +470,7 @@ fn animated_button(
         let press_color = match kind {
             ButtonKind::Primary => Color32::BLACK,
             ButtonKind::Secondary | ButtonKind::Ghost | ButtonKind::AccentOutline => palette.accent,
+            ButtonKind::Danger => palette.danger,
         };
         mix(fill, press_color, 0.10 * press_t)
     } else {

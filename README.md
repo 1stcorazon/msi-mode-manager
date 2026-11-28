@@ -48,7 +48,7 @@ The original application is not included and its code or assets are not used her
 - Presents PNP and PCI properties in a dedicated details pane
 - Confirmation dialog with a per-device change summary and risk warnings
 - Timestamped JSON backup (shown in your Windows regional format) plus a `.reg` undo file before writes
-- Restore a previous backup or reset a device to the Windows default
+- Restore or delete old backups, or reset a device to the Windows default
 - Search, filtering, sorting, and a modified-only view
 - Dark-first Fluent UI with animated buttons, a light-theme toggle, native Segoe Fluent Icons, high-DPI awareness, and keyboard shortcuts
 - Read-only mode when not elevated; explicit “Restart as administrator”
@@ -94,13 +94,13 @@ Windows 7/8/8.1, ARM64, and 32-bit builds are not currently provided.
 Every release includes SHA-256 checksums and a GitHub build-provenance attestation. Verify the ZIP before running it:
 
 ```powershell
-Get-FileHash .\msi-mode-manager-v0.1.4-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\msi-mode-manager-v0.1.5-windows-x64.zip -Algorithm SHA256
 ```
 
 Or verify the build attestation:
 
 ```powershell
-gh attestation verify .\msi-mode-manager-v0.1.4-windows-x64.zip --repo 1stcorazon/msi-mode-manager
+gh attestation verify .\msi-mode-manager-v0.1.5-windows-x64.zip --repo 1stcorazon/msi-mode-manager
 ```
 
 The executable is currently unsigned, so Windows SmartScreen may show a warning. If you prefer, build it yourself from source using the instructions below.

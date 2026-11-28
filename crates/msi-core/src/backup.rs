@@ -138,6 +138,28 @@ pub fn load_backup(directory: &Path) -> Result<BackupBundle> {
     Ok(bundle)
 }
 
+/// Delete one backup directory from the app's `backups` folder.
+///
+/// The target is canonicalized and checked against the canonical backup root
+/// so a malformed or tampered path can never delete an unrelated directory.
+pub fn delete_backup(app_dir: &Path, directory: &Path) -> Result<()> {
+    let root = app_dir
+        .join("backups")
+        .canonicalize()
+        .map_err(|error| Error::Backup(error.to_string()))?;
+    let target = directory
+        .canonicalize()
+        .map_err(|error| Error::Backup(error.to_string()))?;
+
+    if target == root || !target.starts_with(&root) {
+        return Err(Error::Validation(
+            "Refusing to delete a path outside the backups folder".into(),
+        ));
+    }
+
+    fs::remove_dir_all(&target).map_err(|error| Error::Backup(error.to_string()))
+}
+
 pub fn restore_backup(bundle: &BackupBundle) -> RestoreReport {
     let mut report = RestoreReport::default();
     for device in &bundle.changes {
@@ -326,6 +348,35 @@ mod tests {
         let undo = fs::read(&paths.undo_reg).expect("read undo file");
         assert_eq!(&undo[..2], &[0xFF, 0xFE]);
 
+        let backup_dir = backups[0].directory.clone();
+        delete_backup(&root, &backup_dir).expect("delete backup");
+        assert!(!backup_dir.exists());
+        assert!(list_backups(&root).is_empty());
+
         fs::remove_dir_all(&root).expect("clean test directory");
+    }
+
+    #[test]
+    fn delete_backup_refuses_paths_outside_the_backup_root() {
+        let root = std::env::temp_dir().join(format!(
+            "msi-mode-manager-backup-delete-test-{}",
+            std::process::id()
+        ));
+        let outside = std::env::temp_dir().join(format!(
+            "msi-mode-manager-outside-delete-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&outside);
+        fs::create_dir_all(root.join("backups")).expect("create backup root");
+        fs::create_dir_all(&outside).expect("create outside directory");
+
+        assert!(delete_backup(&root, &outside).is_err());
+        assert!(delete_backup(&root, &root.join("backups")).is_err());
+        assert!(outside.exists());
+        assert!(root.join("backups").exists());
+
+        fs::remove_dir_all(&root).expect("clean test directory");
+        fs::remove_dir_all(&outside).expect("clean outside directory");
     }
 }

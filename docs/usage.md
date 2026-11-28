@@ -101,6 +101,12 @@ If a device changed since the scan, the app refuses to overwrite it and asks you
 
 Open **Backups** and choose a timestamped backup. The dialog lists the devices in the backup. Click **Restore** and reboot.
 
+### Delete a backup
+
+Open **Backups**, click **Delete** next to a backup, and confirm. This permanently removes that backup folder and its `undo.reg`; registry settings that were already applied are not changed. Deleting backups does not require administrator rights when the app folder is writable.
+
+Use the refresh button in the Backups dialog to reload the list after adding or removing folders in Explorer.
+
 ### Reset one device
 
 Select the device and click **Reset overrides to Windows default** in the details pane. This removes:

@@ -24,6 +24,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Single-executable static-CRT release with no installer or services
 - Documentation, CI, and release workflow
 
+## [0.1.5] - 2026-11-28
+
+### Added
+
+- Delete action for individual backups, with a confirmation dialog and a warning that applied registry settings are unchanged.
+- Refresh action in the Backups dialog to reload the list after changing the folder in Explorer.
+
+### Fixed
+
+- The Backups dialog keeps a stable, properly padded list area when there are no backups and no longer stretches its footer across empty space.
+- Dialog action rows now size to their buttons instead of filling the remaining modal height.
+- The PNP/PCI property tabs show an empty-state message instead of a blank section.
+
 ## [0.1.4] - 2026-11-28
 
 ### Changed

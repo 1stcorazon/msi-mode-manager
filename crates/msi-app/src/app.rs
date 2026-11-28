@@ -91,6 +91,7 @@ pub enum Dialog {
     About,
     Reset(String),
     Restore(PathBuf),
+    DeleteBackup(PathBuf),
     DiscardRefresh,
     Error(String),
 }
@@ -189,6 +190,13 @@ impl MsiApp {
                 "backups" => {
                     app.backups = msi_core::list_backups(&msi_core::platform::app_dir());
                     Dialog::Backups
+                }
+                "delete" => {
+                    app.backups = msi_core::list_backups(&msi_core::platform::app_dir());
+                    app.backups
+                        .first()
+                        .map(|backup| Dialog::DeleteBackup(backup.directory.clone()))
+                        .unwrap_or(Dialog::Backups)
                 }
                 _ => Dialog::None,
             };
@@ -637,6 +645,23 @@ impl MsiApp {
             }
             Err(error) => {
                 self.dialog = Dialog::Error(format!("Could not read that backup:\n\n{error}"));
+            }
+        }
+    }
+
+    pub fn delete_backup(&mut self, path: &std::path::Path, ctx: &egui::Context) {
+        match msi_core::delete_backup(&msi_core::platform::app_dir(), path) {
+            Ok(()) => {
+                self.backups = msi_core::list_backups(&msi_core::platform::app_dir());
+                if self.last_backup.as_deref() == Some(path) {
+                    self.last_backup = self.backups.first().map(|backup| backup.directory.clone());
+                }
+                self.dialog = Dialog::Backups;
+                self.set_toast("Backup deleted", ToastKind::Info);
+                ctx.request_repaint();
+            }
+            Err(error) => {
+                self.dialog = Dialog::Error(format!("Could not delete that backup:\n\n{error}"));
             }
         }
     }

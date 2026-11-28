@@ -63,7 +63,7 @@ target\release\msi-mode-manager.exe
 The GitHub Actions release workflow does this automatically, but the manual equivalent is:
 
 ```powershell
-$version = "0.1.4"
+$version = "0.1.5"
 $release = "msi-mode-manager-v$version-windows-x64"
 New-Item -ItemType Directory -Force $release | Out-Null
 Copy-Item target\release\msi-mode-manager.exe $release\

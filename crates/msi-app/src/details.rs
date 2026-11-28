@@ -119,14 +119,30 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                 }
                 DetailsTab::Pnp => {
                     widgets::section_title(ui, "Device PNP properties", palette);
-                    for (label, value) in &device.info.pnp_properties {
-                        widgets::key_value(ui, label, value, palette, Some(&mut copies));
+                    if device.info.pnp_properties.is_empty() {
+                        ui.label(
+                            RichText::new("No PNP properties reported for this device.")
+                                .size(11.5)
+                                .color(palette.muted),
+                        );
+                    } else {
+                        for (label, value) in &device.info.pnp_properties {
+                            widgets::key_value(ui, label, value, palette, Some(&mut copies));
+                        }
                     }
                 }
                 DetailsTab::Pci => {
                     widgets::section_title(ui, "Device PCI properties", palette);
-                    for (label, value) in &device.info.pci_properties {
-                        widgets::key_value(ui, label, value, palette, Some(&mut copies));
+                    if device.info.pci_properties.is_empty() {
+                        ui.label(
+                            RichText::new("No PCI properties reported for this device.")
+                                .size(11.5)
+                                .color(palette.muted),
+                        );
+                    } else {
+                        for (label, value) in &device.info.pci_properties {
+                            widgets::key_value(ui, label, value, palette, Some(&mut copies));
+                        }
                     }
                 }
             }
