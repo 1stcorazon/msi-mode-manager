@@ -75,6 +75,29 @@ pub struct DeviceInfo {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DeviceKind {
+    Gpu,
+    Network,
+    Audio,
+    Storage,
+    Usb,
+    Other,
+}
+
+impl DeviceKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Gpu => "GPU",
+            Self::Network => "Network",
+            Self::Audio => "Audio",
+            Self::Storage => "Storage",
+            Self::Usb => "USB",
+            Self::Other => "Other",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Risk {
     Normal,
     Caution,
@@ -127,29 +150,54 @@ impl Device {
         }
     }
 
-    pub fn risk(&self) -> Risk {
-        let class = self
-            .info
-            .device_class
-            .as_deref()
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        let name = self.info.name.to_ascii_lowercase();
+    pub fn kind(&self) -> DeviceKind {
+        classify_device(self.info.device_class.as_deref(), &self.info.name)
+    }
 
-        if matches!(
-            class.as_str(),
-            "display" | "diskdrive" | "scsiadapter" | "hdc" | "volume" | "storagevolume"
-        ) || name.contains("nvidia")
-            || name.contains("geforce")
-            || name.contains("radeon")
-            || name.contains("arc a")
-        {
-            Risk::High
-        } else if matches!(class.as_str(), "net" | "media" | "audioendpoint") {
-            Risk::Caution
-        } else {
-            Risk::Normal
+    pub fn recommendation(&self) -> crate::Recommendation {
+        crate::recommendation::recommend(self)
+    }
+
+    pub fn risk(&self) -> Risk {
+        match self.kind() {
+            DeviceKind::Gpu | DeviceKind::Storage => Risk::High,
+            DeviceKind::Network | DeviceKind::Audio => Risk::Caution,
+            DeviceKind::Usb | DeviceKind::Other => Risk::Normal,
         }
+    }
+}
+
+fn classify_device(class: Option<&str>, name: &str) -> DeviceKind {
+    let class = class.unwrap_or_default().to_ascii_lowercase();
+    let name = name.to_ascii_lowercase();
+
+    let has = |needles: &[&str]| needles.iter().any(|needle| name.contains(needle));
+
+    if class == "display"
+        || has(&[
+            "nvidia",
+            "geforce",
+            "radeon",
+            "graphics",
+            "arc a",
+            "intel arc",
+        ])
+    {
+        DeviceKind::Gpu
+    } else if matches!(
+        class.as_str(),
+        "scsiadapter" | "hdc" | "diskdrive" | "volume" | "storagevolume"
+    ) || has(&["nvme", "sata", "raid", "ahci", "ssd", "storage controller"])
+    {
+        DeviceKind::Storage
+    } else if class == "net" || has(&["ethernet", "wi-fi", "wifi", "wireless", "network"]) {
+        DeviceKind::Network
+    } else if class == "media" || has(&["audio", "sound", "hdaudio", "high definition audio"]) {
+        DeviceKind::Audio
+    } else if class == "usb" || has(&["usb", "xhci"]) {
+        DeviceKind::Usb
+    } else {
+        DeviceKind::Other
     }
 }
 

@@ -16,6 +16,8 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
     let selected_id = app.selected.clone();
     let admin = app.admin;
 
+    ui.visuals_mut().selection.bg_fill = palette.accent.gamma_multiply(0.07);
+
     if visible.is_empty() {
         egui::Frame::new()
             .fill(palette.surface)
@@ -48,6 +50,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
             let table = TableBuilder::new(ui)
                 .striped(false)
                 .resizable(true)
+                .sense(Sense::click())
                 .cell_layout(Layout::left_to_right(Align::Center))
                 .column(Column::exact(18.0))
                 .column(Column::remainder().at_least(220.0))
@@ -154,19 +157,10 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                             let risk = device.risk();
 
                             body.row(34.0, |mut row| {
+                                row.set_selected(selected);
                                 row.col(|ui| {
                                     let (rect, _) =
-                                        ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
-                                    if selected {
-                                        ui.painter().rect_filled(
-                                            egui::Rect::from_min_size(
-                                                rect.min + Vec2::new(9.0, 6.0),
-                                                Vec2::new(3.0, 22.0),
-                                            ),
-                                            2.0,
-                                            palette.accent,
-                                        );
-                                    }
+                                        ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
                                     let color = if device.current.msi {
                                         palette.success
                                     } else if device.info.supported_modes & 0b110 != 0 {
@@ -182,17 +176,22 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                 });
 
                                 row.col(|ui| {
+                                    let name_color = if selected {
+                                        palette.accent
+                                    } else {
+                                        palette.text
+                                    };
                                     let response = ui
-                                        .selectable_label(
-                                            selected,
-                                            RichText::new(&device.info.name)
-                                                .color(palette.text)
-                                                .size(13.0),
+                                        .add(
+                                            egui::Label::new(
+                                                RichText::new(&device.info.name)
+                                                    .color(name_color)
+                                                    .size(13.0),
+                                            )
+                                            .truncate()
+                                            .sense(Sense::click()),
                                         )
                                         .on_hover_text(&device.info.instance_id);
-                                    if response.clicked() {
-                                        new_selected = Some(device.info.instance_id.clone());
-                                    }
                                     if response.double_clicked() {
                                         copy_path = Some(device.info.registry_path.clone());
                                     }
@@ -219,13 +218,16 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                 });
 
                                 row.col(|ui| {
+                                    let recommendation = device.recommendation();
                                     let response = ui.add_enabled(
                                         admin,
                                         egui::Checkbox::new(&mut device.current.msi, ""),
                                     );
-                                    response.on_hover_text(
-                                        "Enable or disable Message Signaled Interrupts (registry setting).",
-                                    );
+                                    response.on_hover_text(format!(
+                                        "Recommended: {}\n{}",
+                                        recommendation.msi.label(),
+                                        recommendation.reason
+                                    ));
                                 });
 
                                 row.col(|ui| {
@@ -245,6 +247,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
 
                                 row.col(|ui| {
                                     let mut priority = device.current.priority;
+                                    let recommended_priority = device.recommendation().priority;
                                     ui.add_enabled_ui(admin, |ui| {
                                         egui::ComboBox::from_id_salt((
                                             "priority",
@@ -257,11 +260,15 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                         .width(102.0)
                                         .show_ui(ui, |ui| {
                                             for value in 0..=3 {
-                                                ui.selectable_value(
-                                                    &mut priority,
-                                                    value,
-                                                    props::priority_name(value),
-                                                );
+                                                let label = if value == recommended_priority {
+                                                    format!(
+                                                        "{} (Recommended)",
+                                                        props::priority_name(value)
+                                                    )
+                                                } else {
+                                                    props::priority_name(value).to_string()
+                                                };
+                                                ui.selectable_value(&mut priority, value, label);
                                             }
                                         });
                                     });
@@ -331,6 +338,10 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                         .color(palette.muted),
                                     );
                                 });
+
+                                if row.response().clicked() {
+                                    new_selected = Some(device.info.instance_id.clone());
+                                }
                             });
                         }
                     });

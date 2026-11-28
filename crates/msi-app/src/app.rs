@@ -264,6 +264,18 @@ impl MsiApp {
                 .first()
                 .map(|device| device.info.instance_id.clone());
         }
+
+        #[cfg(debug_assertions)]
+        if let Ok(needle) = std::env::var("MSI_MODE_MANAGER_SELECT") {
+            let needle = needle.to_ascii_lowercase();
+            if let Some(device) = self
+                .devices
+                .iter()
+                .find(|device| device.info.name.to_ascii_lowercase().contains(&needle))
+            {
+                self.selected = Some(device.info.instance_id.clone());
+            }
+        }
     }
 
     pub fn selected_device(&self) -> Option<&Device> {
@@ -271,6 +283,54 @@ impl MsiApp {
         self.devices
             .iter()
             .find(|device| &device.info.instance_id == selected)
+    }
+
+    pub fn selected_device_mut(&mut self) -> Option<&mut Device> {
+        let selected = self.selected.clone()?;
+        self.devices
+            .iter_mut()
+            .find(|device| device.info.instance_id == selected)
+    }
+
+    pub fn apply_recommended_values(&mut self) {
+        if !self.admin {
+            self.set_toast(
+                "Restart as administrator to change interrupt settings",
+                ToastKind::Error,
+            );
+            return;
+        }
+
+        let (id, next, changed) = {
+            let Some(device) = self.selected_device_mut() else {
+                self.set_toast("Select a device first", ToastKind::Info);
+                return;
+            };
+            let id = device.info.instance_id.clone();
+            let next = device.recommendation().settings(device.current);
+            let changed = next != device.current;
+            if changed {
+                device.current = next;
+            }
+            (id, next, changed)
+        };
+
+        if !changed {
+            self.set_toast("Already using the recommended values", ToastKind::Info);
+            return;
+        }
+
+        self.limit_buffers.insert(
+            id.clone(),
+            next.limit
+                .map(|value| value.to_string())
+                .unwrap_or_default(),
+        );
+        self.invalid_limits.remove(&id);
+        self.set_toast(
+            "Recommended values staged. Review the change and click Apply.",
+            ToastKind::Info,
+        );
     }
 
     pub fn dirty_count(&self) -> usize {
@@ -693,7 +753,15 @@ impl MsiApp {
                         ))
                         .corner_radius(egui::CornerRadius::same(100))
                         .min_size(Vec2::new(0.0, 26.0));
-                        if ui.add(chip).clicked() {
+                        let response = ui.add(chip);
+                        let response = if filter == Filter::MsiCapable {
+                            response.on_hover_text(
+                                "Devices whose hardware reports MSI/MSI-X support or that currently use MSI. The app cannot force MSI on unsupported hardware.",
+                            )
+                        } else {
+                            response
+                        };
+                        if response.clicked() {
                             self.filter = filter;
                         }
                     }

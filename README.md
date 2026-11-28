@@ -37,6 +37,7 @@ The original application is not included and its code or assets are not used her
 - Enables or disables `MSISupported`
 - Sets `MessageNumberLimit` (1–2048, or driver default)
 - Sets `DevicePriority` (Undefined, Low, Normal, High)
+- Shows advisory, per-device recommendations with `(Recommended)` labels
 - Presents PNP and PCI properties in a dedicated details pane
 - Confirmation dialog with a per-device change summary and risk warnings
 - Timestamped JSON backup plus a `.reg` undo file before writes
@@ -127,6 +128,8 @@ The release profile uses LTO, size optimization, symbol stripping, and a statica
 ## Documentation
 
 - [How it works](docs/how-it-works.md) — MSI vs line-based interrupts, registry keys, reboot behavior
+- [Recommendations](docs/recommendations.md) — what the app suggests and why
+- [Supported devices](docs/supported-devices.md) — what the app can and cannot manage
 - [Usage](docs/usage.md) — step-by-step guide
 - [Safety](docs/safety.md) — risks, backups, recovery in Safe Mode
 - [Portability](docs/portability.md) — exact file and registry footprint

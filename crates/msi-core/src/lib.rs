@@ -14,6 +14,7 @@ pub mod error;
 pub mod model;
 pub mod platform;
 pub mod props;
+pub mod recommendation;
 pub mod registry;
 
 pub use backup::{
@@ -23,8 +24,10 @@ pub use backup::{
 pub use device::scan_devices;
 pub use error::{Error, Result};
 pub use model::{
-    ApplyReport, Device, DeviceChange, DeviceInfo, MsiSettings, RegistrySnapshot, Risk, ScanResult,
+    ApplyReport, Device, DeviceChange, DeviceInfo, DeviceKind, MsiSettings, RegistrySnapshot, Risk,
+    ScanResult,
 };
+pub use recommendation::{MsiAdvice, Recommendation};
 pub use registry::{apply_change, build_change_plan, read_snapshot, reset_device};
 
 pub fn version() -> &'static str {

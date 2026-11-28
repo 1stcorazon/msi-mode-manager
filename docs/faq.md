@@ -36,6 +36,21 @@ The MSI settings live under `HKLM\SYSTEM\CurrentControlSet\Enum`, which standard
 
 Windows represents MSI interrupts with negative IRQ values in these APIs. A positive value is generally line-based. Multiple values mean the device has multiple interrupt resources.
 
+## What do the recommendations mean?
+
+The app gives advisory per-device advice based on the device type and the MSI/MSI-X support Windows reports:
+
+- GPU: MSI enabled, priority **High**
+- Network/audio: MSI enabled, priority **Undefined**
+- Storage/USB/other: keep the current MSI state, priority **Undefined**
+- Message limit: driver default
+
+Recommendations are generic and are never applied automatically. The priority dropdown marks the suggested value with **(Recommended)**. See [Recommendations](recommendations.md).
+
+## Does it support every GPU or audio device?
+
+Vendor-wise, yes: AMD, NVIDIA, Intel, and other PCI GPUs/audio controllers can appear. Device-wise, not automatically: the device must be PCI, expose an `Interrupt Management` key, and Windows must report MSI/MSI-X support. Non-PCI devices, audio endpoints, problem devices, and hardware that only supports line-based interrupts are not usable with MSI. See [Supported devices](supported-devices.md).
+
 ## Why is a GPU or NVMe drive marked high risk?
 
 Those devices are often required to boot Windows or initialize the display. A bad interrupt configuration can cause a black screen, storage errors, or a boot failure. The app still allows it, but warns and creates a backup.

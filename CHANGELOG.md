@@ -17,7 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Timestamped JSON backups and `.reg` undo files
 - Backup restore and reset-to-default flows
 - Search, filtering, sorting, and a modified-only view
-- Fluent-inspired dark/light theme, Segoe UI, high-DPI layout
+- Advisory per-device recommendations for MSI, priority, and message limit
+- `(Recommended)` labels in the priority menu and a selected-device recommendation card
+- Fluent-inspired dark/light theme, Segoe UI, high-DPI layout, subtle full-row selection
+- Documentation for recommendations and supported devices
 - Single-executable static-CRT release with no installer or services
 - Documentation, CI, and release workflow
 

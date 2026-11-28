@@ -53,7 +53,22 @@ Double-click a device name to copy its full registry path. The details pane also
 | Limit | `MessageNumberLimit`; empty means driver default |
 | Max | Maximum MSI limit reported by the hardware |
 
-## 4. Edit settings
+## 4. Use the recommendations
+
+When a device is selected, the details pane shows a **Recommended** card with:
+
+- recommended MSI state
+- recommended interrupt priority
+- recommended message limit
+- a one-line explanation
+
+The priority dropdown marks the recommended option with **(Recommended)**. For example, a GPU is marked **High (Recommended)**, while most other devices are marked **Undefined (Recommended)**.
+
+Click **Use recommended values** to stage the recommendation for the selected device. This does **not** write anything; it only fills in the pending settings. Review them and click **Apply changes**.
+
+Recommendations are advisory and generic. See [Recommendations](recommendations.md) for the full policy.
+
+## 5. Edit settings
 
 With administrator mode enabled:
 
@@ -65,7 +80,7 @@ Invalid limits are highlighted in red and block **Apply changes**.
 
 The details pane shows the pending change summary before you apply.
 
-## 5. Apply changes
+## 6. Apply changes
 
 Click **Apply changes**. A confirmation dialog lists every affected device and the exact settings that will change. High-risk devices are marked.
 
@@ -80,7 +95,7 @@ When you confirm:
 
 If a device changed since the scan, the app refuses to overwrite it and asks you to refresh. This prevents silently clobbering a change made by Device Manager or another tool.
 
-## 6. Revert
+## 7. Revert
 
 ### Restore a backup
 
@@ -100,7 +115,7 @@ A backup is created first.
 
 Each backup contains `undo.reg`, a standard Registry Editor file. Double-click it (or import it in Safe Mode) to restore the previous values. See [Safety](safety.md).
 
-## 7. Read-only mode
+## 8. Read-only mode
 
 You can use the app indefinitely in read-only mode to inspect devices, search, copy registry paths, and review backups. Editing requires elevation because Windows protects the `HKLM\SYSTEM\CurrentControlSet\Enum` tree.
 
