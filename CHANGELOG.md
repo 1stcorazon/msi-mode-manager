@@ -24,6 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Single-executable static-CRT release with no installer or services
 - Documentation, CI, and release workflow
 
+## [0.1.3] - 2026-11-28
+
+### Changed
+
+- Priority guidance is now conservative: network/audio/storage/USB/other devices keep their current priority; GPU High is labeled **Suggested**, not Recommended.
+- The NVMe priority is no longer labeled recommended in either direction; documentation explains the conflicting evidence.
+- The details card is labeled **Guidance** and shows **Matches** instead of implying an applied recommendation.
+- Disabled buttons now use neutral theme-aware colors instead of a faded accent fill, fixing the light-theme Apply button.
+
 ## [0.1.2] - 2026-11-28
 
 ### Fixed

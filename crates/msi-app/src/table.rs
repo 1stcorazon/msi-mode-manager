@@ -284,7 +284,8 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
 
                                 row.col(|ui| {
                                     let mut priority = device.current.priority;
-                                    let recommended_priority = device.recommendation().priority;
+                                    let suggested_priority =
+                                        device.recommendation().priority.suggested_value();
                                     let mut priority_clicked = false;
                                     ui.add_enabled_ui(admin, |ui| {
                                         let combo = egui::ComboBox::from_id_salt((
@@ -298,14 +299,15 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                         .width(102.0)
                                         .show_ui(ui, |ui| {
                                             for value in 0..=3 {
-                                                let label = if value == recommended_priority {
-                                                    format!(
-                                                        "{} (Recommended)",
-                                                        props::priority_name(value)
-                                                    )
-                                                } else {
-                                                    props::priority_name(value).to_string()
-                                                };
+                                                let label =
+                                                    if Some(value) == suggested_priority {
+                                                        format!(
+                                                            "{} (Suggested)",
+                                                            props::priority_name(value)
+                                                        )
+                                                    } else {
+                                                        props::priority_name(value).to_string()
+                                                    };
                                                 ui.selectable_value(&mut priority, value, label);
                                             }
                                         });

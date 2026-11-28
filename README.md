@@ -37,7 +37,7 @@ The original application is not included and its code or assets are not used her
 - Enables or disables `MSISupported`
 - Sets `MessageNumberLimit` (1–2048, or driver default)
 - Sets `DevicePriority` (Undefined, Low, Normal, High)
-- Shows advisory, per-device recommendations with `(Recommended)` labels
+- Shows advisory per-device guidance with `(Recommended)` and `(Suggested)` labels
 - Presents PNP and PCI properties in a dedicated details pane
 - Confirmation dialog with a per-device change summary and risk warnings
 - Timestamped JSON backup plus a `.reg` undo file before writes
@@ -87,13 +87,13 @@ Windows 7/8/8.1, ARM64, and 32-bit builds are not currently provided.
 Every release includes SHA-256 checksums and a GitHub build-provenance attestation. Verify the ZIP before running it:
 
 ```powershell
-Get-FileHash .\msi-mode-manager-v0.1.2-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\msi-mode-manager-v0.1.3-windows-x64.zip -Algorithm SHA256
 ```
 
 Or verify the build attestation:
 
 ```powershell
-gh attestation verify .\msi-mode-manager-v0.1.2-windows-x64.zip --repo 1stcorazon/msi-mode-manager
+gh attestation verify .\msi-mode-manager-v0.1.3-windows-x64.zip --repo 1stcorazon/msi-mode-manager
 ```
 
 The executable is currently unsigned, so Windows SmartScreen may show a warning. If you prefer, build it yourself from source using the instructions below.

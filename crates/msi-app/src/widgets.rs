@@ -243,38 +243,44 @@ fn animated_button(
         0.0
     };
 
-    let (base, hover, mut text_color, border) = match kind {
-        ButtonKind::Primary => (
-            palette.accent,
-            mix(palette.accent, Color32::WHITE, 0.12),
-            palette.accent_text,
-            None,
-        ),
-        ButtonKind::Secondary => (
-            palette.surface_alt,
-            palette.hover,
-            palette.text,
-            Some(palette.border),
-        ),
-        ButtonKind::Ghost => (
-            with_alpha(palette.surface_alt, 0.0),
-            palette.surface_alt,
-            mix(palette.muted, palette.text, hover_t),
-            None,
-        ),
-        ButtonKind::AccentOutline => (
-            with_alpha(palette.accent, 0.08),
-            with_alpha(palette.accent, 0.18),
-            palette.accent,
-            Some(with_alpha(palette.accent, 0.35)),
-        ),
+    let (base, hover, mut text_color, border) = if !enabled {
+        (
+            palette.disabled_bg,
+            palette.disabled_bg,
+            palette.disabled_text,
+            Some(palette.disabled_border),
+        )
+    } else {
+        match kind {
+            ButtonKind::Primary => (
+                palette.accent,
+                mix(palette.accent, Color32::WHITE, 0.12),
+                palette.accent_text,
+                None,
+            ),
+            ButtonKind::Secondary => (
+                palette.surface_alt,
+                palette.hover,
+                palette.text,
+                Some(palette.border),
+            ),
+            ButtonKind::Ghost => (
+                with_alpha(palette.surface_alt, 0.0),
+                palette.surface_alt,
+                mix(palette.muted, palette.text, hover_t),
+                None,
+            ),
+            ButtonKind::AccentOutline => (
+                with_alpha(palette.accent, 0.08),
+                with_alpha(palette.accent, 0.18),
+                palette.accent,
+                Some(with_alpha(palette.accent, 0.35)),
+            ),
+        }
     };
 
-    if selected {
+    if enabled && selected {
         text_color = palette.accent_text;
-    }
-    if !enabled {
-        text_color = mix(text_color, palette.muted, 0.55);
     }
 
     let fill = mix(base, hover, hover_t);

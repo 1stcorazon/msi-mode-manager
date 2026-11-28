@@ -27,7 +27,7 @@ pub use model::{
     ApplyReport, Device, DeviceChange, DeviceInfo, DeviceKind, MsiSettings, RegistrySnapshot, Risk,
     ScanResult,
 };
-pub use recommendation::{MsiAdvice, Recommendation};
+pub use recommendation::{LimitAdvice, MsiAdvice, PriorityAdvice, Recommendation};
 pub use registry::{apply_change, build_change_plan, read_snapshot, reset_device};
 
 pub fn version() -> &'static str {

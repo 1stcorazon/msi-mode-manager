@@ -55,18 +55,18 @@ Double-click a device name to copy its full registry path. The details pane also
 
 ## 4. Use the recommendations
 
-When a device is selected, the details pane shows a **Recommended** card with:
+When a device is selected, the details pane shows a **Guidance** card with:
 
-- recommended MSI state
-- recommended interrupt priority
-- recommended message limit
+- suggested MSI state
+- suggested interrupt priority, if there is one
+- suggested message limit (or keep current)
 - a one-line explanation
 
-The priority dropdown marks the recommended option with **(Recommended)**. For example, a GPU is marked **High (Recommended)**, while most other devices are marked **Undefined (Recommended)**.
+`(Recommended)` is used only for well-supported advice. A GPU priority is marked **High (Suggested)** because results vary. Network, audio, storage, USB, and other devices show **Keep current** for priority; the app does not claim that High or Undefined is universally better for NVMe.
 
-Click **Use recommended values** to stage the recommendation for the selected device. This does **not** write anything; it only fills in the pending settings. Review them and click **Apply changes**.
+Click **Use recommended values** to stage the guidance for the selected device. This does **not** write anything; it only fills in the pending settings. For “keep current” priorities, the current value is preserved. Review and click **Apply changes**.
 
-Recommendations are advisory and generic. See [Recommendations](recommendations.md) for the full policy.
+Guidance is advisory and generic. See [Recommendations](recommendations.md) for the full policy and evidence.
 
 ## 5. Edit settings
 

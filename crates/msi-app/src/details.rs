@@ -237,7 +237,7 @@ fn overview(
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("RECOMMENDED")
+                    RichText::new("GUIDANCE")
                         .size(10.0)
                         .strong()
                         .color(palette.accent),
@@ -251,7 +251,7 @@ fn overview(
                 if uses_recommendation {
                     widgets::pill(
                         ui,
-                        "APPLIED",
+                        "MATCHES",
                         palette.success,
                         palette.success.gamma_multiply(0.14),
                     );
@@ -307,7 +307,7 @@ fn overview(
                 );
             } else if uses_recommendation {
                 ui.label(
-                    RichText::new("These recommended settings are already applied.")
+                    RichText::new("Current settings match this guidance.")
                         .size(10.5)
                         .color(palette.success),
                 );

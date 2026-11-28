@@ -22,12 +22,37 @@ impl MsiAdvice {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PriorityAdvice {
+    /// Keep the driver's current priority; no strong recommendation.
+    KeepCurrent,
+    /// A commonly used optional tweak, not a universal best value.
+    Suggested(u32),
+}
+
+impl PriorityAdvice {
+    pub fn suggested_value(self) -> Option<u32> {
+        match self {
+            Self::KeepCurrent => None,
+            Self::Suggested(value) => Some(value),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LimitAdvice {
+    /// Keep the driver's current limit; no strong recommendation.
+    KeepCurrent,
+    /// Remove the override and use the driver default.
+    DriverDefault,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recommendation {
     pub kind: DeviceKind,
     pub msi: MsiAdvice,
-    pub priority: u32,
-    pub limit: Option<u32>,
+    pub priority: PriorityAdvice,
+    pub limit: LimitAdvice,
     pub reason: String,
 }
 
@@ -40,8 +65,14 @@ impl Recommendation {
                 MsiAdvice::Enable => true,
                 MsiAdvice::KeepCurrent | MsiAdvice::Unavailable => current.msi,
             },
-            limit: self.limit,
-            priority: self.priority,
+            limit: match self.limit {
+                LimitAdvice::KeepCurrent => current.limit,
+                LimitAdvice::DriverDefault => None,
+            },
+            priority: match self.priority {
+                PriorityAdvice::KeepCurrent => current.priority,
+                PriorityAdvice::Suggested(value) => value,
+            },
         }
     }
 
@@ -50,7 +81,15 @@ impl Recommendation {
             MsiAdvice::Enable => current.msi,
             MsiAdvice::KeepCurrent | MsiAdvice::Unavailable => true,
         };
-        msi_matches && current.priority == self.priority && current.limit == self.limit
+        let priority_matches = match self.priority {
+            PriorityAdvice::KeepCurrent => true,
+            PriorityAdvice::Suggested(value) => current.priority == value,
+        };
+        let limit_matches = match self.limit {
+            LimitAdvice::KeepCurrent => true,
+            LimitAdvice::DriverDefault => current.limit.is_none(),
+        };
+        msi_matches && priority_matches && limit_matches
     }
 
     pub fn msi_text(&self) -> String {
@@ -62,11 +101,20 @@ impl Recommendation {
     }
 
     pub fn priority_text(&self) -> String {
-        format!("{} (Recommended)", props::priority_name(self.priority))
+        match self.priority {
+            PriorityAdvice::KeepCurrent => "Keep current (no strong recommendation)".into(),
+            PriorityAdvice::Suggested(value) => format!(
+                "{} (Suggested — test on your system)",
+                props::priority_name(value)
+            ),
+        }
     }
 
     pub fn limit_text(&self) -> &'static str {
-        "Driver default (Recommended)"
+        match self.limit {
+            LimitAdvice::KeepCurrent => "Keep current (no strong recommendation)",
+            LimitAdvice::DriverDefault => "Driver default (Recommended)",
+        }
     }
 }
 
@@ -85,8 +133,8 @@ pub fn recommend(device: &Device) -> Recommendation {
         return Recommendation {
             kind,
             msi: MsiAdvice::Unavailable,
-            priority: 0,
-            limit: None,
+            priority: PriorityAdvice::KeepCurrent,
+            limit: LimitAdvice::KeepCurrent,
             reason:
                 "Windows reports line-based interrupts only. MSI is not available for this device."
                     .into(),
@@ -97,41 +145,41 @@ pub fn recommend(device: &Device) -> Recommendation {
         DeviceKind::Gpu => Recommendation {
             kind,
             msi: MsiAdvice::Enable,
-            priority: 3,
-            limit: None,
+            priority: PriorityAdvice::Suggested(3),
+            limit: LimitAdvice::DriverDefault,
             reason:
-                "Display device with MSI/MSI-X support. Enable MSI and use High interrupt priority for lower latency."
+                "Display device with MSI/MSI-X support. MSI is recommended. High priority is a common optional GPU tweak, but results vary by system; test it."
                     .into(),
         },
         DeviceKind::Network => Recommendation {
             kind,
             msi: MsiAdvice::Enable,
-            priority: 0,
-            limit: None,
+            priority: PriorityAdvice::KeepCurrent,
+            limit: LimitAdvice::DriverDefault,
             reason:
-                "Network adapter with MSI/MSI-X support. MSI is generally recommended; leave the interrupt priority to the driver default."
+                "Network adapter with MSI/MSI-X support. MSI is recommended; leave the interrupt priority as the driver set it."
                     .into(),
         },
         DeviceKind::Audio => Recommendation {
             kind,
             msi: MsiAdvice::Enable,
-            priority: 0,
-            limit: None,
+            priority: PriorityAdvice::KeepCurrent,
+            limit: LimitAdvice::DriverDefault,
             reason:
-                "Audio controller with MSI/MSI-X support. MSI is generally recommended; leave the interrupt priority to the driver default."
+                "Audio controller with MSI/MSI-X support. MSI is recommended; leave the interrupt priority as the driver set it."
                     .into(),
         },
         DeviceKind::Storage => keep_current(
             kind,
-            "Storage device. Keep the current MSI state; interrupt changes here can prevent Windows from booting.",
+            "Storage device. Keep the current MSI state and interrupt priority. Some community guides suggest High for NVMe, but evidence is mixed; the original MSI Utility author recommends leaving priority unchanged.",
         ),
         DeviceKind::Usb => keep_current(
             kind,
-            "USB controller. Keep the current MSI state; priority changes are rarely useful and can affect input devices.",
+            "USB controller. Keep the current MSI state and priority; no strong evidence that changing them helps, and input devices can be affected.",
         ),
         DeviceKind::Other => keep_current(
             kind,
-            "No strong per-device recommendation. Keep the current MSI state and use the driver default priority.",
+            "No strong per-device recommendation. Keep the current MSI state and interrupt priority.",
         ),
     }
 }
@@ -140,8 +188,8 @@ fn keep_current(kind: DeviceKind, reason: &str) -> Recommendation {
     Recommendation {
         kind,
         msi: MsiAdvice::KeepCurrent,
-        priority: 0,
-        limit: None,
+        priority: PriorityAdvice::KeepCurrent,
+        limit: LimitAdvice::KeepCurrent,
         reason: reason.into(),
     }
 }
@@ -220,8 +268,8 @@ mod tests {
         );
         let recommendation = gpu.recommendation();
         assert_eq!(recommendation.msi, MsiAdvice::Enable);
-        assert_eq!(recommendation.priority, 3);
-        assert_eq!(recommendation.limit, None);
+        assert_eq!(recommendation.priority, PriorityAdvice::Suggested(3));
+        assert_eq!(recommendation.limit, LimitAdvice::DriverDefault);
         assert_eq!(
             recommendation.settings(gpu.current),
             MsiSettings {
@@ -240,14 +288,21 @@ mod tests {
             ("Intel(R) Wi-Fi 6 AX200", "Net"),
             ("High Definition Audio Controller", "System"),
         ] {
-            let recommendation = device(name, class, 3, MsiSettings::default()).recommendation();
+            let current = MsiSettings {
+                msi: false,
+                priority: 2,
+                limit: None,
+            };
+            let recommendation = device(name, class, 3, current).recommendation();
             assert_eq!(recommendation.msi, MsiAdvice::Enable);
-            assert_eq!(recommendation.priority, 0);
+            assert_eq!(recommendation.priority, PriorityAdvice::KeepCurrent);
+            assert_eq!(recommendation.limit, LimitAdvice::DriverDefault);
+            assert_eq!(recommendation.settings(current).priority, 2);
         }
     }
 
     #[test]
-    fn storage_keeps_current_msi_state() {
+    fn storage_keeps_current_msi_and_priority() {
         let current = MsiSettings {
             msi: true,
             priority: 3,
@@ -256,9 +311,13 @@ mod tests {
         let storage = device("Standard NVM Express Controller", "SCSIAdapter", 7, current);
         let recommendation = storage.recommendation();
         assert_eq!(recommendation.msi, MsiAdvice::KeepCurrent);
-        assert!(recommendation.settings(current).msi);
-        assert_eq!(recommendation.priority, 0);
-        assert!(!recommendation.matches(&current));
+        assert_eq!(recommendation.priority, PriorityAdvice::KeepCurrent);
+        assert_eq!(recommendation.limit, LimitAdvice::KeepCurrent);
+        let settings = recommendation.settings(current);
+        assert!(settings.msi);
+        assert_eq!(settings.priority, 3, "NVMe priority must be preserved");
+        assert_eq!(settings.limit, Some(8), "NVMe limit must be preserved");
+        assert!(recommendation.matches(&current));
     }
 
     #[test]
@@ -266,10 +325,14 @@ mod tests {
         let line_only = device("Legacy Device", "Other", 1, MsiSettings::default());
         let recommendation = line_only.recommendation();
         assert_eq!(recommendation.msi, MsiAdvice::Unavailable);
+        assert_eq!(recommendation.priority, PriorityAdvice::KeepCurrent);
+        assert_eq!(recommendation.limit, LimitAdvice::KeepCurrent);
         assert!(!recommendation.settings(line_only.current).msi);
 
         let unknown = device("Unknown Device", "Other", 0, MsiSettings::default());
         let recommendation = unknown.recommendation();
         assert_eq!(recommendation.msi, MsiAdvice::KeepCurrent);
+        assert_eq!(recommendation.priority, PriorityAdvice::KeepCurrent);
+        assert_eq!(recommendation.limit, LimitAdvice::KeepCurrent);
     }
 }
