@@ -136,6 +136,7 @@ The release profile uses LTO, size optimization, symbol stripping, and a statica
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md) - release history
 - [How it works](docs/how-it-works.md) - MSI vs line-based interrupts, registry keys, reboot behavior
 - [Supported devices](docs/supported-devices.md) - what the app can and cannot manage
 - [Usage](docs/usage.md) — step-by-step guide
