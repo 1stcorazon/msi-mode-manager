@@ -131,6 +131,7 @@ pub struct MsiApp {
     pub pending_reboot: bool,
     pub last_backup: Option<PathBuf>,
     pub focus_search: bool,
+    pub logo: Option<egui::TextureHandle>,
     scan_rx: Option<Receiver<msi_core::Result<ScanResult>>>,
 }
 
@@ -143,6 +144,16 @@ impl MsiApp {
         let admin = msi_core::platform::is_elevated();
         #[cfg(debug_assertions)]
         let admin = admin || std::env::var_os("MSI_MODE_MANAGER_ADMIN_PREVIEW").is_some();
+
+        let logo = image::load_from_memory(include_bytes!("../../../assets/icon.png"))
+            .ok()
+            .map(|image| {
+                let image = image.to_rgba8();
+                let size = [image.width() as usize, image.height() as usize];
+                let color = egui::ColorImage::from_rgba_unmultiplied(size, &image.into_raw());
+                cc.egui_ctx
+                    .load_texture("app-logo", color, egui::TextureOptions::LINEAR)
+            });
 
         let mut app = Self {
             devices: Vec::new(),
@@ -166,6 +177,7 @@ impl MsiApp {
             pending_reboot: false,
             last_backup: None,
             focus_search: false,
+            logo,
             scan_rx: None,
         };
         app.start_scan();
@@ -662,7 +674,7 @@ impl MsiApp {
             )
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    logo(ui, palette);
+                    logo(ui, palette, self.logo.as_ref());
                     ui.vertical(|ui| {
                         ui.label(
                             RichText::new("MSI Mode Manager")
@@ -1134,29 +1146,24 @@ impl eframe::App for MsiApp {
     }
 }
 
-fn logo(ui: &mut Ui, palette: Palette) {
+fn logo(ui: &mut Ui, palette: Palette, logo: Option<&egui::TextureHandle>) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(34.0), egui::Sense::hover());
-    ui.painter()
-        .rect_filled(rect, 9.0, palette.accent.gamma_multiply(0.18));
-    ui.painter().rect_stroke(
-        rect.shrink(0.5),
-        9.0,
-        Stroke::new(1.0, palette.accent.gamma_multiply(0.55)),
-        egui::StrokeKind::Inside,
-    );
-    let center = rect.center();
-    ui.painter()
-        .circle_stroke(center, 8.0, Stroke::new(2.0, palette.accent));
-    ui.painter().line_segment(
-        [
-            center + Vec2::new(-13.0, 0.0),
-            center + Vec2::new(-8.0, 0.0),
-        ],
-        Stroke::new(2.0, palette.accent),
-    );
-    ui.painter().line_segment(
-        [center + Vec2::new(8.0, 0.0), center + Vec2::new(13.0, 0.0)],
-        Stroke::new(2.0, palette.accent),
-    );
+    if let Some(texture) = logo {
+        ui.painter().image(
+            texture.id(),
+            rect,
+            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    } else {
+        ui.painter().rect_filled(rect, 8.0, palette.surface_alt);
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            "M",
+            egui::FontId::proportional(17.0),
+            palette.accent,
+        );
+    }
     ui.add_space(10.0);
 }

@@ -24,6 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Single-executable static-CRT release with no installer or services
 - Documentation, CI, and release workflow
 
+## [0.1.4] - 2026-11-28
+
+### Changed
+
+- New app icon: a bold M with a cyan signal pulse on the app’s charcoal tile, with a dedicated simplified 16 px rendition.
+- The same mark is now used in the title bar, taskbar, Explorer icon, and the in-app header.
+
 ## [0.1.3] - 2026-11-28
 
 ### Changed

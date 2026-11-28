@@ -94,13 +94,13 @@ Windows 7/8/8.1, ARM64, and 32-bit builds are not currently provided.
 Every release includes SHA-256 checksums and a GitHub build-provenance attestation. Verify the ZIP before running it:
 
 ```powershell
-Get-FileHash .\msi-mode-manager-v0.1.3-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\msi-mode-manager-v0.1.4-windows-x64.zip -Algorithm SHA256
 ```
 
 Or verify the build attestation:
 
 ```powershell
-gh attestation verify .\msi-mode-manager-v0.1.3-windows-x64.zip --repo 1stcorazon/msi-mode-manager
+gh attestation verify .\msi-mode-manager-v0.1.4-windows-x64.zip --repo 1stcorazon/msi-mode-manager
 ```
 
 The executable is currently unsigned, so Windows SmartScreen may show a warning. If you prefer, build it yourself from source using the instructions below.
