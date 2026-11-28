@@ -14,7 +14,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
     let sort_column = app.sort.column;
     let sort_ascending = app.sort.ascending;
     let selected_id = app.selected.clone();
-    let admin = app.admin;
+    let admin = app.admin && !app.loading && app.error.is_none();
 
     ui.visuals_mut().selection.bg_fill = palette.accent.gamma_multiply(0.07);
 
@@ -49,17 +49,17 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
         .show(ui, |ui| {
             let table = TableBuilder::new(ui)
                 .striped(false)
-                .sense(Sense::click())
+                .sense(Sense::CLICK)
                 .resizable(false)
                 .cell_layout(Layout::left_to_right(Align::Center))
                 .column(Column::exact(18.0))
-                .column(Column::remainder().at_least(220.0))
-                .column(Column::exact(78.0))
+                .column(Column::remainder().at_least(110.0))
+                .column(Column::exact(72.0))
                 .column(Column::exact(44.0))
-                .column(Column::exact(122.0))
-                .column(Column::exact(112.0))
+                .column(Column::exact(110.0))
+                .column(Column::exact(104.0))
                 .column(Column::exact(64.0))
-                .column(Column::exact(48.0))
+                .column(Column::exact(44.0))
                 .min_scrolled_height(0.0);
 
             {
@@ -161,7 +161,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                 row.set_selected(selected);
                                 row.col(|ui| {
                                     let (rect, dot_response) =
-                                        ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+                                        ui.allocate_exact_size(Vec2::splat(18.0), Sense::CLICK);
                                     let dot_response =
                                         dot_response.on_hover_cursor(CursorIcon::PointingHand);
                                     if dot_response.clicked() {
@@ -195,7 +195,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                                     .size(13.0),
                                             )
                                             .truncate()
-                                            .sense(Sense::click()),
+                                            .sense(Sense::CLICK),
                                         )
                                         .on_hover_text(&device.info.instance_id)
                                         .on_hover_cursor(CursorIcon::PointingHand);
@@ -208,7 +208,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                     if risk == Risk::High {
                                         let marker = widgets::risk_marker(ui, palette.danger)
                                             .on_hover_text(
-                                                "Storage or display device. Changes can prevent Windows from booting.",
+                                                "Storage, display, or boot-critical system device. Changes can prevent Windows from booting.",
                                             );
                                         if marker.clicked() {
                                             new_selected = Some(device_id.clone());
@@ -232,7 +232,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                                 .size(11.5)
                                                 .color(color),
                                             )
-                                            .sense(Sense::click()),
+                                            .sense(Sense::CLICK),
                                         )
                                         .on_hover_text(&device.info.irq_text)
                                         .on_hover_cursor(CursorIcon::PointingHand);
@@ -242,13 +242,26 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                 });
 
                                 row.col(|ui| {
-                                    let response = ui.add_enabled(
-                                        admin,
-                                        egui::Checkbox::new(&mut device.current.msi, ""),
-                                    );
-                                    let response = response.on_hover_text(
-                                        "Enable MSI (Message Signaled Interrupts) for this device",
-                                    );
+                                    let supports_msi = device.info.supported_modes & 0b110 != 0;
+                                    let enabled = admin && supports_msi;
+                                    let response = ui
+                                        .add_enabled(
+                                            enabled,
+                                            egui::Checkbox::new(&mut device.current.msi, ""),
+                                        )
+                                        .on_hover_text(if supports_msi {
+                                            "Toggle MSI (Message Signaled Interrupts) for this device"
+                                        } else {
+                                            "Windows does not report MSI or MSI-X support for this device"
+                                        });
+                                    response.widget_info(|| {
+                                        egui::WidgetInfo::selected(
+                                            egui::Role::CheckBox,
+                                            enabled,
+                                            device.current.msi,
+                                            format!("MSI mode for {}", device.info.name),
+                                        )
+                                    });
                                     if response.clicked() {
                                         new_selected = Some(device_id.clone());
                                     }
@@ -268,7 +281,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                             egui::Label::new(
                                                 RichText::new(modes).size(11.5).color(color),
                                             )
-                                            .sense(Sense::click()),
+                                            .sense(Sense::CLICK),
                                         )
                                         .on_hover_text(
                                             "Interrupt modes reported as supported by the hardware.",
@@ -313,7 +326,12 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                     let mut edit = egui::TextEdit::singleline(buffer)
                                         .desired_width(58.0)
                                         .hint_text("auto")
-                                        .margin(Vec2::new(6.0, 4.0));
+                                        .margin(Vec2::new(6.0, 4.0))
+                                        .text_color(if admin {
+                                            palette.text
+                                        } else {
+                                            palette.disabled_text
+                                        });
                                     if invalid {
                                         edit = edit.text_color(palette.danger);
                                     }
@@ -333,7 +351,15 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                                     buffer.clear();
                                                     invalid_limits.remove(id);
                                                 }
-                                                Ok(value) if value <= 2048 => {
+                                                Ok(value)
+                                                    if value <= 2048
+                                                        && device
+                                                            .info
+                                                            .max_limit
+                                                            .is_none_or(|max| {
+                                                                max == 0 || value <= max
+                                                            }) =>
+                                                {
                                                     device.current.limit = Some(value);
                                                     invalid_limits.remove(id);
                                                 }
@@ -345,7 +371,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                     }
                                     if invalid {
                                         response.on_hover_text(
-                                            "Enter a whole number from 1 to 2048, or leave empty for the driver default.",
+                                            "Enter a whole number up to the hardware maximum (1-2048), or leave empty for the driver default.",
                                         );
                                     }
                                 });
@@ -365,7 +391,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                                 .size(11.5)
                                                 .color(palette.muted),
                                             )
-                                            .sense(Sense::click()),
+                                            .sense(Sense::CLICK),
                                         )
                                         .on_hover_cursor(CursorIcon::PointingHand);
                                     if response.clicked() {

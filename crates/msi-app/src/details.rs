@@ -325,7 +325,7 @@ fn overview(device: &msi_core::Device, ui: &mut Ui, palette: Palette, copies: &m
                 ui.add(
                     egui::Label::new(
                         RichText::new(
-                            "Changing interrupt settings on storage or display devices can cause instability or prevent Windows from booting. The backup is created automatically.",
+                            "Changing interrupt settings on storage, display, or boot-critical system devices can cause instability or prevent Windows from booting. The backup is created automatically.",
                         )
                         .size(11.5)
                         .color(palette.text),

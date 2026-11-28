@@ -16,7 +16,7 @@ impl MsiSettings {
             ));
         }
         if let Some(limit) = self.limit
-            && limit > 2048
+            && !(1..=2048).contains(&limit)
         {
             return Err(crate::Error::Validation(
                 "Message number limit must be between 1 and 2048".into(),
@@ -43,6 +43,7 @@ impl RegistrySnapshot {
 
     pub fn limit(&self) -> Option<u32> {
         self.message_number_limit
+            .filter(|value| (1..=2048).contains(value))
     }
 
     pub fn priority(&self) -> u32 {
@@ -57,6 +58,49 @@ impl RegistrySnapshot {
             limit: self.limit(),
             priority: self.priority(),
         }
+    }
+
+    /// Validate snapshots that came from a backup before writing them back.
+    /// Normal registry reads may contain vendor-specific values, but a backup
+    /// restore must stay within the supported value space.
+    pub fn validate(&self) -> crate::Result<()> {
+        if let Some(value) = self.msisupported
+            && value > 1
+        {
+            return Err(crate::Error::Validation(
+                "Backup contains an invalid MSISupported value".into(),
+            ));
+        }
+        // Zero is stored by some drivers to mean "use the driver default".
+        // Accept it in historical backups so those safety copies stay
+        // restorable; new UI edits never write zero.
+        if let Some(value) = self.message_number_limit
+            && value > 2048
+        {
+            return Err(crate::Error::Validation(
+                "Backup contains an invalid MessageNumberLimit value".into(),
+            ));
+        }
+        if let Some(value) = self.device_priority
+            && value > 3
+        {
+            return Err(crate::Error::Validation(
+                "Backup contains an invalid DevicePriority value".into(),
+            ));
+        }
+        if !self.msi_key_present
+            && (self.msisupported.is_some() || self.message_number_limit.is_some())
+        {
+            return Err(crate::Error::Validation(
+                "Backup snapshot has MSI values without an MSI key".into(),
+            ));
+        }
+        if !self.affinity_key_present && self.device_priority.is_some() {
+            return Err(crate::Error::Validation(
+                "Backup snapshot has a priority without an affinity key".into(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -142,12 +186,38 @@ impl Device {
     }
 
     pub fn risk(&self) -> Risk {
-        match self.kind() {
-            DeviceKind::Gpu | DeviceKind::Storage => Risk::High,
-            DeviceKind::Network | DeviceKind::Audio => Risk::Caution,
-            DeviceKind::Usb | DeviceKind::Other => Risk::Normal,
+        let kind = self.kind();
+        if matches!(kind, DeviceKind::Gpu | DeviceKind::Storage)
+            || is_boot_critical_device(self.info.device_class.as_deref(), &self.info.name)
+        {
+            Risk::High
+        } else {
+            match kind {
+                DeviceKind::Gpu | DeviceKind::Storage => Risk::High,
+                DeviceKind::Network | DeviceKind::Audio => Risk::Caution,
+                DeviceKind::Usb | DeviceKind::Other => Risk::Normal,
+            }
         }
     }
+}
+
+fn is_boot_critical_device(class: Option<&str>, name: &str) -> bool {
+    let class = class.unwrap_or_default().to_ascii_lowercase();
+    let name = name.to_ascii_lowercase();
+    class == "system"
+        || [
+            "pci express root port",
+            "root port",
+            "host bridge",
+            "isa bridge",
+            "pci-to-pci bridge",
+            "chipset",
+            "smbus",
+            "lpc",
+            "interrupt controller",
+        ]
+        .iter()
+        .any(|needle| name.contains(needle))
 }
 
 fn classify_device(class: Option<&str>, name: &str) -> DeviceKind {
@@ -255,6 +325,66 @@ fn format_limit(value: Option<u32>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validates_supported_backup_values() {
+        let mut snapshot = RegistrySnapshot {
+            msi_key_present: true,
+            msisupported: Some(1),
+            message_number_limit: Some(2048),
+            affinity_key_present: true,
+            device_priority: Some(3),
+        };
+        assert!(snapshot.validate().is_ok());
+
+        snapshot.msisupported = Some(2);
+        assert!(snapshot.validate().is_err());
+        snapshot.msisupported = Some(1);
+
+        snapshot.message_number_limit = Some(0);
+        assert!(snapshot.validate().is_ok());
+        assert_eq!(snapshot.settings().limit, None);
+        snapshot.message_number_limit = Some(2049);
+        assert!(snapshot.validate().is_err());
+        snapshot.message_number_limit = Some(1);
+
+        snapshot.device_priority = Some(4);
+        assert!(snapshot.validate().is_err());
+        snapshot.device_priority = Some(3);
+
+        snapshot.msi_key_present = false;
+        assert!(snapshot.validate().is_err());
+        snapshot.msi_key_present = true;
+
+        snapshot.affinity_key_present = false;
+        assert!(snapshot.validate().is_err());
+        assert!(
+            MsiSettings {
+                msi: true,
+                limit: Some(0),
+                priority: 0,
+            }
+            .validate()
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn boot_critical_bridges_are_flagged() {
+        assert!(is_boot_critical_device(
+            Some("System"),
+            "PCI Express Root Port"
+        ));
+        assert!(is_boot_critical_device(None, "Intel PCI-to-PCI Bridge"));
+        assert!(is_boot_critical_device(
+            Some("System"),
+            "Chipset SMBus Controller"
+        ));
+        assert!(!is_boot_critical_device(
+            Some("Net"),
+            "Intel Ethernet Controller"
+        ));
+    }
 
     #[test]
     fn classifies_devices_used_for_risk_labels() {

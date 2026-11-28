@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are applied to the latest release and the `main` branch. Older preview builds may not receive fixes.
+Security fixes are applied to the latest release and the `main` branch. Older releases may not receive fixes.
 
 ## Reporting a vulnerability
 
@@ -34,7 +34,7 @@ The app intentionally:
 - creates backups next to the executable
 - has no network client, telemetry, updater, service, or background process
 
-The app does not defend against a compromised administrator account, malicious drivers, malware with registry access, or a tampered release artifact. Verify release checksums/attestations or build from source.
+The app does not defend against a compromised administrator account, malicious drivers, malware with registry access, or a tampered release artifact. Verify release checksums/attestations or build from source. Because the portable executable can self-elevate, keep it in a folder that only you can write to; a replaced executable or an admin-owned installed copy is outside the app's control.
 
 ## Release integrity
 

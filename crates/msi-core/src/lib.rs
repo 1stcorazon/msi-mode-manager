@@ -18,7 +18,7 @@ pub mod registry;
 
 pub use backup::{
     BackupBundle, BackupInfo, BackupPaths, RestoreReport, create_backup, delete_backup,
-    list_backups, load_backup, restore_backup, undo_reg_contents,
+    delete_unreadable_backup, list_backups, load_backup, restore_backup, undo_reg_contents,
 };
 pub use device::scan_devices;
 pub use error::{Error, Result};

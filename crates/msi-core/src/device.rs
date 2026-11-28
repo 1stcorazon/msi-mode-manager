@@ -96,6 +96,10 @@ pub fn scan_devices() -> Result<ScanResult> {
     result
         .devices
         .sort_by_key(|device| device.info.name.to_ascii_lowercase());
+    if warnings.len() > 20 {
+        warnings.truncate(20);
+        warnings.push("Additional scan warnings omitted.".into());
+    }
     result.warnings = warnings;
     Ok(result)
 }
@@ -144,7 +148,7 @@ fn read_device(
         return Ok(None);
     }
 
-    let snapshot = registry::snapshot_from_interrupt_key(interrupt_management);
+    let snapshot = registry::snapshot_from_interrupt_key(interrupt_management)?;
     let fallback_name = device_key
         .get_value::<String, _>("DeviceDesc")
         .ok()

@@ -1,4 +1,7 @@
+use std::collections::HashSet;
 use std::fs;
+use std::io::Write;
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -8,15 +11,15 @@ use windows_sys::Win32::System::SystemInformation::GetLocalTime;
 use crate::model::{DeviceChange, MsiSettings, RegistrySnapshot, Risk};
 use crate::{Error, Result};
 
-const SCHEMA_VERSION: u32 = 1;
+const SCHEMA_VERSION: u32 = 2;
+const MIN_COMPATIBLE_SCHEMA: u32 = 1;
+const MAX_MANIFEST_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BackupBundle {
     pub schema_version: u32,
     pub created_at: String,
     pub app_version: String,
-    pub computer: String,
-    pub windows: String,
     pub changes: Vec<BackupDevice>,
 }
 
@@ -46,12 +49,21 @@ pub struct BackupInfo {
     pub created_at_display: String,
     pub device_count: usize,
     pub app_version: String,
+    /// Set when the folder exists but its manifest is missing or invalid.
+    pub error: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct RestoreReport {
     pub succeeded: Vec<String>,
     pub failed: Vec<(String, String)>,
+}
+
+fn is_reparse_point(path: &Path) -> bool {
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    fs::symlink_metadata(path)
+        .map(|metadata| metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
+        .unwrap_or(false)
 }
 
 pub fn create_backup(app_dir: &Path, changes: &[DeviceChange]) -> Result<BackupPaths> {
@@ -61,22 +73,43 @@ pub fn create_backup(app_dir: &Path, changes: &[DeviceChange]) -> Result<BackupP
 
     let root = app_dir.join("backups");
     fs::create_dir_all(&root).map_err(|error| Error::Backup(error.to_string()))?;
+    if is_reparse_point(&root) {
+        return Err(Error::Backup(
+            "The backups folder is a reparse point; refusing to write through it".into(),
+        ));
+    }
 
     let (base, created_at) = local_timestamp();
-    let mut directory = root.join(&base);
-    let mut suffix = 1;
-    while directory.exists() {
-        directory = root.join(format!("{base}-{suffix}"));
-        suffix += 1;
+    let mut suffix = 1u64;
+    let directory = loop {
+        let candidate = if suffix == 1 {
+            root.join(&base)
+        } else {
+            root.join(format!("{base}-{suffix}"))
+        };
+        match fs::create_dir(&candidate) {
+            Ok(()) => break candidate,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                if suffix == u64::MAX {
+                    return Err(Error::Backup(
+                        "Could not allocate a unique backup folder".into(),
+                    ));
+                }
+                suffix += 1;
+            }
+            Err(error) => return Err(Error::Backup(error.to_string())),
+        }
+    };
+    if is_reparse_point(&directory) {
+        return Err(Error::Backup(
+            "The backup folder is a reparse point; refusing to write through it".into(),
+        ));
     }
-    fs::create_dir_all(&directory).map_err(|error| Error::Backup(error.to_string()))?;
 
     let bundle = BackupBundle {
         schema_version: SCHEMA_VERSION,
         created_at,
         app_version: env!("CARGO_PKG_VERSION").to_string(),
-        computer: crate::platform::computer_name(),
-        windows: crate::platform::windows_description(),
         changes: changes
             .iter()
             .map(|change| BackupDevice {
@@ -91,11 +124,20 @@ pub fn create_backup(app_dir: &Path, changes: &[DeviceChange]) -> Result<BackupP
     };
 
     let manifest = directory.join("backup.json");
+    let manifest_tmp = directory.join("backup.json.tmp");
     let json = serde_json::to_vec_pretty(&bundle)?;
-    fs::write(&manifest, json).map_err(|error| Error::Backup(error.to_string()))?;
+    write_synced(&manifest_tmp, &json)?;
 
     let undo_reg = directory.join("undo.reg");
-    write_utf16le(&undo_reg, &undo_reg_contents(&bundle))?;
+    let undo_tmp = directory.join("undo.reg.tmp");
+    write_synced(&undo_tmp, &utf16le_bytes(&undo_reg_contents(&bundle)))?;
+
+    fs::rename(&manifest_tmp, &manifest).map_err(|error| Error::Backup(error.to_string()))?;
+    fs::rename(&undo_tmp, &undo_reg).map_err(|error| Error::Backup(error.to_string()))?;
+
+    // Do not let the caller touch the registry until the safety net is
+    // readable and structurally valid.
+    load_backup(&directory)?;
 
     Ok(BackupPaths {
         directory,
@@ -106,36 +148,107 @@ pub fn create_backup(app_dir: &Path, changes: &[DeviceChange]) -> Result<BackupP
 
 pub fn list_backups(app_dir: &Path) -> Vec<BackupInfo> {
     let root = app_dir.join("backups");
+    if is_reparse_point(&root) {
+        return Vec::new();
+    }
     let Ok(entries) = fs::read_dir(root) else {
         return Vec::new();
     };
 
+    // Sort the directory names first so a cap can only hide the oldest
+    // backups, never the newest ones.
+    let mut directories: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir() && !is_reparse_point(path))
+        .collect();
+    directories.sort_by(|left, right| right.file_name().cmp(&left.file_name()));
+
     let mut backups = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
+    for path in directories.into_iter().take(1000) {
+        match load_backup(&path) {
+            Ok(bundle) => backups.push(BackupInfo {
+                directory: path,
+                created_at_display: crate::platform::format_local_datetime(&bundle.created_at),
+                created_at: bundle.created_at,
+                device_count: bundle.changes.len(),
+                app_version: bundle.app_version,
+                error: None,
+            }),
+            Err(error) => {
+                let folder = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "Unreadable backup".into());
+                backups.push(BackupInfo {
+                    directory: path,
+                    created_at: folder.clone(),
+                    created_at_display: folder,
+                    device_count: 0,
+                    app_version: "unknown".into(),
+                    error: Some(error.to_string()),
+                });
+            }
         }
-        let Ok(bundle) = load_backup(&path) else {
-            continue;
-        };
-        backups.push(BackupInfo {
-            directory: path,
-            created_at_display: crate::platform::format_local_datetime(&bundle.created_at),
-            created_at: bundle.created_at,
-            device_count: bundle.changes.len(),
-            app_version: bundle.app_version,
-        });
     }
     backups.sort_by(|left, right| right.created_at.cmp(&left.created_at));
     backups
 }
 
 pub fn load_backup(directory: &Path) -> Result<BackupBundle> {
+    if is_reparse_point(directory) {
+        return Err(Error::Backup(
+            "Backup folder is a reparse point; refusing to read through it".into(),
+        ));
+    }
     let manifest = directory.join("backup.json");
+    let metadata = fs::metadata(&manifest)?;
+    if metadata.len() > MAX_MANIFEST_BYTES {
+        return Err(Error::Validation(
+            "Backup manifest is too large to load safely".into(),
+        ));
+    }
     let data = fs::read(&manifest)?;
     let bundle: BackupBundle = serde_json::from_slice(&data)?;
+    validate_bundle(&bundle)?;
     Ok(bundle)
+}
+
+fn validate_bundle(bundle: &BackupBundle) -> Result<()> {
+    if !(MIN_COMPATIBLE_SCHEMA..=SCHEMA_VERSION).contains(&bundle.schema_version) {
+        return Err(Error::Validation(
+            "Backup uses an unsupported schema version".into(),
+        ));
+    }
+    if bundle.changes.len() > 4096 {
+        return Err(Error::Validation(
+            "Backup contains too many device entries".into(),
+        ));
+    }
+
+    let mut seen = HashSet::new();
+    for device in &bundle.changes {
+        if !crate::registry::is_supported_instance_id(&device.instance_id) {
+            return Err(Error::Validation(format!(
+                "Backup contains an unsupported device ID: {}",
+                device.instance_id
+            )));
+        }
+        if !seen.insert(&device.instance_id) {
+            return Err(Error::Validation(
+                "Backup contains duplicate device entries".into(),
+            ));
+        }
+        if device.registry_path != crate::registry::registry_path(&device.instance_id) {
+            return Err(Error::Validation(
+                "Backup contains a mismatched registry path".into(),
+            ));
+        }
+        device.before.validate()?;
+        device.after.validate()?;
+    }
+
+    Ok(())
 }
 
 /// Delete one backup directory from the app's `backups` folder.
@@ -143,8 +256,30 @@ pub fn load_backup(directory: &Path) -> Result<BackupBundle> {
 /// The target is canonicalized and checked against the canonical backup root
 /// so a malformed or tampered path can never delete an unrelated directory.
 pub fn delete_backup(app_dir: &Path, directory: &Path) -> Result<()> {
-    let root = app_dir
-        .join("backups")
+    let target = validated_backup_target(app_dir, directory)?;
+    // Require a valid backup marker before recursively deleting the folder.
+    load_backup(&target)?;
+    fs::remove_dir_all(&target).map_err(|error| Error::Backup(error.to_string()))
+}
+
+/// Delete a folder that was listed as an unreadable backup.
+///
+/// The path checks are the same as `delete_backup`, but the manifest is not
+/// parsed because it is known to be missing or invalid.
+pub fn delete_unreadable_backup(app_dir: &Path, directory: &Path) -> Result<()> {
+    let target = validated_backup_target(app_dir, directory)?;
+    fs::remove_dir_all(&target).map_err(|error| Error::Backup(error.to_string()))
+}
+
+fn validated_backup_target(app_dir: &Path, directory: &Path) -> Result<PathBuf> {
+    let raw_root = app_dir.join("backups");
+    if is_reparse_point(&raw_root) || is_reparse_point(directory) {
+        return Err(Error::Backup(
+            "Refusing to delete a backup through a reparse point".into(),
+        ));
+    }
+
+    let root = raw_root
         .canonicalize()
         .map_err(|error| Error::Backup(error.to_string()))?;
     let target = directory
@@ -156,11 +291,11 @@ pub fn delete_backup(app_dir: &Path, directory: &Path) -> Result<()> {
             "Refusing to delete a path outside the backups folder".into(),
         ));
     }
-
-    fs::remove_dir_all(&target).map_err(|error| Error::Backup(error.to_string()))
+    Ok(target)
 }
 
-pub fn restore_backup(bundle: &BackupBundle) -> RestoreReport {
+pub fn restore_backup(bundle: &BackupBundle) -> Result<RestoreReport> {
+    validate_bundle(bundle)?;
     let mut report = RestoreReport::default();
     for device in &bundle.changes {
         match crate::registry::restore_snapshot(&device.instance_id, &device.before) {
@@ -168,7 +303,7 @@ pub fn restore_backup(bundle: &BackupBundle) -> RestoreReport {
             Err(error) => report.failed.push((device.name.clone(), error.to_string())),
         }
     }
-    report
+    Ok(report)
 }
 
 /// Local wall-clock time from Windows, avoiding a third-party time crate.
@@ -188,13 +323,20 @@ fn local_timestamp() -> (String, String) {
     (folder, display)
 }
 
-fn write_utf16le(path: &Path, contents: &str) -> Result<()> {
+fn write_synced(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut file = fs::File::create(path).map_err(|error| Error::Backup(error.to_string()))?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|error| Error::Backup(error.to_string()))
+}
+
+fn utf16le_bytes(contents: &str) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(2 + contents.len() * 2);
     bytes.extend_from_slice(&[0xFF, 0xFE]);
     for word in contents.encode_utf16() {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
-    fs::write(path, bytes).map_err(|error| Error::Backup(error.to_string()))
+    bytes
 }
 
 pub fn undo_reg_contents(bundle: &BackupBundle) -> String {
@@ -206,7 +348,7 @@ pub fn undo_reg_contents(bundle: &BackupBundle) -> String {
         output.push_str(&format!("; {}\r\n", sanitize_comment(&device.name)));
         let base = format!(
             "{}\\Device Parameters\\Interrupt Management",
-            device.registry_path
+            crate::registry::registry_path(&device.instance_id)
         );
 
         if device.before.msi_key_present || device.after.msi || device.after.limit.is_some() {
@@ -248,9 +390,7 @@ mod tests {
         BackupBundle {
             schema_version: 1,
             created_at: "2026-01-01 12:00:00".into(),
-            app_version: "0.1.0".into(),
-            computer: "TEST".into(),
-            windows: "Windows 11".into(),
+            app_version: "1.0.0".into(),
             changes: vec![BackupDevice {
                 instance_id: "PCI\\VEN_1234&DEV_5678\\1".into(),
                 name: "Example GPU".into(),
@@ -282,6 +422,52 @@ mod tests {
         assert!(output.contains("\"MessageNumberLimit\"=dword:00000010"));
         assert!(output.contains("\"DevicePriority\"=dword:00000003"));
         assert!(output.contains("; Example GPU"));
+    }
+
+    #[test]
+    fn invalid_backups_are_rejected() {
+        let mut bundle = sample_bundle();
+        bundle.schema_version = 3;
+        assert!(validate_bundle(&bundle).is_err());
+
+        let mut bundle = sample_bundle();
+        bundle.changes[0].instance_id = "USB\\VID_1234&PID_5678\\1".into();
+        assert!(validate_bundle(&bundle).is_err());
+
+        let mut bundle = sample_bundle();
+        bundle.changes[0].registry_path =
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Enum\\PCI\\other".into();
+        assert!(validate_bundle(&bundle).is_err());
+
+        let mut bundle = sample_bundle();
+        bundle.changes[0].before.msisupported = Some(9);
+        assert!(validate_bundle(&bundle).is_err());
+
+        let mut bundle = sample_bundle();
+        bundle.changes[0].after.limit = Some(0);
+        assert!(validate_bundle(&bundle).is_err());
+
+        let mut bundle = sample_bundle();
+        bundle.changes.push(bundle.changes[0].clone());
+        assert!(validate_bundle(&bundle).is_err());
+    }
+
+    #[test]
+    fn legacy_zero_message_limit_remains_loadable() {
+        let mut bundle = sample_bundle();
+        bundle.changes[0].before.message_number_limit = Some(0);
+        assert!(validate_bundle(&bundle).is_ok());
+    }
+
+    #[test]
+    fn undo_path_is_derived_from_the_instance_id() {
+        let mut bundle = sample_bundle();
+        bundle.changes[0].registry_path = "HKEY_LOCAL_MACHINE\\SOFTWARE\\Unrelated".into();
+        let output = undo_reg_contents(&bundle);
+        assert!(output.contains(
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Enum\\PCI\\VEN_1234&DEV_5678\\1"
+        ));
+        assert!(!output.contains("SOFTWARE\\Unrelated"));
     }
 
     #[test]
@@ -351,6 +537,29 @@ mod tests {
         let backup_dir = backups[0].directory.clone();
         delete_backup(&root, &backup_dir).expect("delete backup");
         assert!(!backup_dir.exists());
+        assert!(list_backups(&root).is_empty());
+
+        fs::remove_dir_all(&root).expect("clean test directory");
+    }
+
+    #[test]
+    fn list_reports_unreadable_backup_folders() {
+        let root = std::env::temp_dir().join(format!(
+            "msi-mode-manager-backup-invalid-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("backups").join("broken")).expect("create broken backup");
+        fs::write(
+            root.join("backups").join("broken").join("backup.json"),
+            b"{",
+        )
+        .expect("write invalid manifest");
+
+        let backups = list_backups(&root);
+        assert_eq!(backups.len(), 1);
+        assert!(backups[0].error.is_some());
+        delete_unreadable_backup(&root, &backups[0].directory).expect("delete unreadable backup");
         assert!(list_backups(&root).is_empty());
 
         fs::remove_dir_all(&root).expect("clean test directory");

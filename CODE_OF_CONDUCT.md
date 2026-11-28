@@ -47,4 +47,4 @@ Maintainers are obligated to respect the privacy and security of the reporter of
 
 ## Attribution
 
-This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org/), version 2.1.
+This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org/), version 2.1, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

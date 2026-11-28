@@ -7,21 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
+First stable public release. It includes the portable Rust/egui implementation,
+the recommendation-free raw-value UI, the redesigned dialogs, and the
+release-hardening changes below.
+
 ### Added
 
-- Portable Rust/egui rewrite of the MSI mode utility
-- Read-only device listing without elevation
-- Explicit restart-as-administrator flow
-- PCI device enumeration through SetupAPI and IRQ parsing through Cfgmgr32
-- MSI mode, message limit, and interrupt priority editing
-- Timestamped JSON backups and `.reg` undo files
-- Backup restore and reset-to-default flows
-- Search, filtering, sorting, and a modified-only view
-- Raw MSI, priority, and limit editing with factual risk labels
-- Dark-first Fluent UI with animated hover/press button states, native icons, Segoe UI, high-DPI layout, subtle full-row selection
-- Documentation for supported devices and safety
-- Single-executable static-CRT release with no installer or services
-- Documentation, CI, and release workflow
+- Read-only device listing without elevation and an explicit restart-as-administrator flow.
+- PCI enumeration through SetupAPI, IRQ parsing through Cfgmgr32, and validated MSI/priority/limit editing.
+- Timestamped JSON backups, `.reg` undo files, restore, reset, delete, and refresh flows.
+- Search, filtering, sorting, and a modified-only view.
+- Dark-first Fluent UI with native Windows icons, light theme, high-DPI layout, and keyboard shortcuts.
+- Windows UI Automation (AccessKit) support, keyboard focus containment in dialogs, and a close-confirmation prompt for unsaved edits.
+- System font fallback for non-Latin device names and Windows installations outside `C:\Windows`.
+
+### Security
+
+- Backup JSON is capped in size, schema-checked, PCI-ID-checked, path-checked, and value-validated before restore.
+- Restore uses a single in-memory bundle reviewed by the user, creates a pre-restore backup, and refuses unsaved changes.
+- Apply/reset preflight live registry values; writes are read back and verified; backup files are written atomically and verified before use.
+- Registry values with unsupported types are rejected instead of being silently treated as absent.
+- DLL search is restricted to System32; Regedit, folder, and URL launches use absolute system paths.
+- Backup folders and delete targets are checked for reparse points and validated before use.
+
+### Fixed
+
+- Restore partial failures are reported per device and trigger a rescan.
+- The status-bar “Last backup” link opens the Backups dialog and updates when a backup is deleted externally.
+- Unreadable or incompatible backup folders are listed with an error and can be deleted after confirmation.
+- Modal action rows and empty backup/property states no longer leave broken vertical gaps.
+- The GitHub link and button open the repository correctly.
+- The initial window fits the monitor work area at high DPI, and the table/details pane adapt to narrower windows.
+- Edits cannot be typed into background controls while a dialog is open, and editors are disabled during a scan.
+- Live registry values such as `MessageNumberLimit=0` no longer make the pre-write safety backup unreadable.
+- A failed scan no longer shows a contradictory “no devices” empty state.
+- Unsupported MSI hardware cannot be toggled into MSI mode, and limits above the reported hardware maximum are rejected.
 
 ## [0.2.0] - 2026-11-28
 
@@ -92,6 +114,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dark mode is the startup default.
 - Animated hover/press states and painted icons for the main toolbar, status badges, and recommendation action.
 
-## [0.1.0] - TBD
+## [0.1.0] - 2026-11-28
 
 First public preview.

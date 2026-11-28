@@ -64,15 +64,56 @@ pub fn relaunch_elevated() -> crate::Result<()> {
 }
 
 pub fn open_path(path: &Path) -> crate::Result<()> {
+    if path.is_dir() {
+        return open_with_explorer(&format!("\"{}\"", path.display()));
+    }
     shell_open(&path.to_string_lossy(), None)
 }
 
 pub fn open_url(url: &str) -> crate::Result<()> {
-    shell_open(url, None)
+    // Let the medium-integrity Explorer process resolve URL handlers instead
+    // of resolving a protocol handler directly from this elevated process.
+    open_with_explorer(url)
 }
 
 pub fn open_regedit() -> crate::Result<()> {
-    shell_open("regedit.exe", None)
+    let regedit = system_directory()
+        .ok_or_else(|| crate::Error::Windows("Cannot locate the Windows directory".into()))?
+        .join("regedit.exe");
+    shell_open(&regedit.to_string_lossy(), None)
+}
+
+fn open_with_explorer(arg: &str) -> crate::Result<()> {
+    let explorer = windows_directory()
+        .ok_or_else(|| crate::Error::Windows("Cannot locate the Windows directory".into()))?
+        .join("explorer.exe");
+    shell_open(&explorer.to_string_lossy(), Some(arg))
+}
+
+pub fn windows_directory() -> Option<PathBuf> {
+    use windows_sys::Win32::System::SystemInformation::GetWindowsDirectoryW;
+
+    let mut buffer = [0u16; 260];
+    let length = unsafe { GetWindowsDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) };
+    if length == 0 || length as usize >= buffer.len() {
+        return None;
+    }
+    Some(PathBuf::from(String::from_utf16_lossy(
+        &buffer[..length as usize],
+    )))
+}
+
+fn system_directory() -> Option<PathBuf> {
+    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
+
+    let mut buffer = [0u16; 260];
+    let length = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) };
+    if length == 0 || length as usize >= buffer.len() {
+        return None;
+    }
+    Some(PathBuf::from(String::from_utf16_lossy(
+        &buffer[..length as usize],
+    )))
 }
 
 fn shell_open(target: &str, params: Option<&str>) -> crate::Result<()> {
@@ -192,7 +233,11 @@ pub fn format_local_datetime(value: &str) -> String {
             time_buffer.as_mut_ptr(),
             time_buffer.len() as i32,
         );
-        if date_len <= 0 || time_len <= 0 {
+        if date_len <= 0
+            || time_len <= 0
+            || date_len as usize > date_buffer.len()
+            || time_len as usize > time_buffer.len()
+        {
             return value.to_string();
         }
 

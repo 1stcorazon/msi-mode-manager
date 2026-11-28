@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui::{
@@ -90,33 +91,48 @@ pub struct Palette {
 }
 
 pub fn install_fonts(ctx: &egui::Context) {
+    // Deliberately do not enable egui's `default_fonts` feature: the app is
+    // Windows-only and loads the native UI fonts at runtime, keeping the
+    // executable smaller and avoiding bundled font licensing.
     let mut fonts = FontDefinitions::default();
-    let mut loaded = false;
+    let fonts_dir = msi_core::platform::windows_directory()
+        .map(|windows| windows.join("Fonts"))
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows\Fonts"));
 
-    for (name, path) in [
-        ("segoe", r"C:\Windows\Fonts\segoeui.ttf"),
-        ("segoe-semibold", r"C:\Windows\Fonts\seguisb.ttf"),
-    ] {
-        if let Ok(bytes) = std::fs::read(path) {
-            fonts
-                .font_data
-                .insert(name.to_owned(), Arc::new(FontData::from_owned(bytes)));
-            loaded = true;
-        }
+    let body_font = read_first(&[
+        fonts_dir.join("segoeui.ttf"),
+        fonts_dir.join("arial.ttf"),
+        fonts_dir.join("tahoma.ttf"),
+    ]);
+    if let Some(bytes) = body_font {
+        fonts
+            .font_data
+            .insert("segoe".to_owned(), Arc::new(FontData::from_owned(bytes)));
+        fonts
+            .families
+            .entry(FontFamily::Proportional)
+            .or_default()
+            .insert(0, "segoe".to_owned());
     }
-    if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\consola.ttf") {
+
+    let mono_font = read_first(&[fonts_dir.join("consola.ttf"), fonts_dir.join("cour.ttf")]);
+    if let Some(bytes) = mono_font {
         fonts
             .font_data
             .insert("consolas".to_owned(), Arc::new(FontData::from_owned(bytes)));
+        fonts
+            .families
+            .entry(FontFamily::Monospace)
+            .or_default()
+            .insert(0, "consolas".to_owned());
     }
 
-    let icon_path = if std::path::Path::new(r"C:\Windows\Fonts\SegoeIcons.ttf").exists() {
-        Some(r"C:\Windows\Fonts\SegoeIcons.ttf")
-    } else if std::path::Path::new(r"C:\Windows\Fonts\segmdl2.ttf").exists() {
-        Some(r"C:\Windows\Fonts\segmdl2.ttf")
-    } else {
-        None
-    };
+    let icon_path = [
+        fonts_dir.join("SegoeIcons.ttf"),
+        fonts_dir.join("segmdl2.ttf"),
+    ]
+    .into_iter()
+    .find(|path| path.exists());
     if let Some(path) = icon_path
         && let Ok(bytes) = std::fs::read(path)
     {
@@ -130,22 +146,11 @@ pub fn install_fonts(ctx: &egui::Context) {
             .insert(0, "icons".to_owned());
     }
 
-    if loaded {
-        fonts
-            .families
-            .entry(FontFamily::Proportional)
-            .or_default()
-            .insert(0, "segoe".to_owned());
-    }
-    if fonts.font_data.contains_key("consolas") {
-        fonts
-            .families
-            .entry(FontFamily::Monospace)
-            .or_default()
-            .insert(0, "consolas".to_owned());
-    }
-
     ctx.set_fonts(fonts);
+}
+
+fn read_first(paths: &[PathBuf]) -> Option<Vec<u8>> {
+    paths.iter().find_map(|path| std::fs::read(path).ok())
 }
 
 pub fn apply(ctx: &egui::Context, theme: Theme) {

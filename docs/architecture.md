@@ -38,8 +38,8 @@ The UI never writes registry values directly. It builds a change plan, asks the 
 | `device.rs` | Enumerates `HKLM\SYSTEM\CurrentControlSet\Enum\PCI`, opens device-info entries with SetupAPI, reads PNP/PCI properties, parses IRQ descriptors with Cfgmgr32 |
 | `registry.rs` | Reads and writes `MessageSignaledInterruptProperties` and `Affinity Policy`, applies per-device changes, resets values, restores snapshots |
 | `props.rs` | Windows property keys, interrupt mode/priority formatting, IRQ summaries |
-| `model.rs` | `Device`, `MsiSettings`, `RegistrySnapshot`, change plans, device classification, risk labels |
-| `backup.rs` | Timestamped JSON backups, `.reg` undo generation, backup listing/loading/restoring |
+| `model.rs` | `Device`, `MsiSettings`, `RegistrySnapshot`, device classification, risk labels |
+| `backup.rs` | Timestamped JSON backups, `.reg` undo generation, validated backup listing/loading/restoring/deleting |
 | `platform.rs` | Elevation checks, self-elevation, shell open/regedit, theme/accent detection, app directory |
 | `error.rs` | Typed errors for the UI and logs-free diagnostics |
 
@@ -90,10 +90,11 @@ No kernel driver, COM server, or Windows service is involved.
 
 - No network client dependencies; CI denies common HTTP crates
 - No telemetry
-- No arbitrary registry paths from the UI: commands work from validated device instance IDs
-- Apply operations re-read the device and validate the snapshot
-- Backups are written before mutation
+- Registry commands accept only validated PCI instance IDs; backups are schema-checked, value-checked, size-capped, and rejected if they contain mismatched paths or duplicate devices
+- Apply and reset preflight the live registry before writing; restore verifies the selected bundle and creates a backup of the current state
+- Backups are written before registry mutation and read back before use
 - The UI runs as the invoking user; elevation is requested explicitly only when needed
+- Dependency DLL lookup is restricted to System32, and shell/Regedit actions use absolute system paths
 - The release executable is built by GitHub Actions with provenance attestation
 
 ## Testing strategy

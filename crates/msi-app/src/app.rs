@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
@@ -8,7 +9,7 @@ use eframe::egui::{
 };
 use msi_core::{
     Device, DeviceChange, MsiSettings, Risk, ScanResult, build_change_plan, create_backup,
-    load_backup, restore_backup, scan_devices,
+    read_snapshot, restore_backup, scan_devices,
 };
 
 use crate::dialogs;
@@ -82,6 +83,12 @@ pub enum DetailsTab {
     Pci,
 }
 
+#[derive(Clone, Debug)]
+pub struct BackupSelection {
+    pub directory: PathBuf,
+    pub bundle: Arc<msi_core::BackupBundle>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub enum Dialog {
     #[default]
@@ -90,9 +97,11 @@ pub enum Dialog {
     Backups,
     About,
     Reset(String),
-    Restore(PathBuf),
-    DeleteBackup(PathBuf),
+    Restore(BackupSelection),
+    DeleteBackup(BackupSelection),
+    DeleteUnreadableBackup(PathBuf),
     DiscardRefresh,
+    ConfirmExit,
     Error(String),
 }
 
@@ -133,6 +142,9 @@ pub struct MsiApp {
     pub last_backup: Option<PathBuf>,
     pub focus_search: bool,
     pub logo: Option<egui::TextureHandle>,
+    pub allow_close: bool,
+    dialog_was_open: bool,
+    pending_rescan: bool,
     scan_rx: Option<Receiver<msi_core::Result<ScanResult>>>,
 }
 
@@ -176,9 +188,15 @@ impl MsiApp {
             backups: Vec::new(),
             toast: None,
             pending_reboot: false,
-            last_backup: None,
+            last_backup: msi_core::list_backups(&msi_core::platform::app_dir())
+                .iter()
+                .find(|backup| backup.error.is_none())
+                .map(|backup| backup.directory.clone()),
             focus_search: false,
             logo,
+            allow_close: false,
+            dialog_was_open: false,
+            pending_rescan: false,
             scan_rx: None,
         };
         app.start_scan();
@@ -195,7 +213,16 @@ impl MsiApp {
                     app.backups = msi_core::list_backups(&msi_core::platform::app_dir());
                     app.backups
                         .first()
-                        .map(|backup| Dialog::DeleteBackup(backup.directory.clone()))
+                        .and_then(|backup| {
+                            msi_core::load_backup(&backup.directory)
+                                .ok()
+                                .map(|bundle| {
+                                Dialog::DeleteBackup(BackupSelection {
+                                    directory: backup.directory.clone(),
+                                    bundle: Arc::new(bundle),
+                                })
+                            })
+                        })
                         .unwrap_or(Dialog::Backups)
                 }
                 "error" => Dialog::Error(
@@ -240,6 +267,7 @@ impl MsiApp {
 
     pub fn start_scan(&mut self) {
         if self.loading {
+            self.pending_rescan = true;
             return;
         }
         self.loading = true;
@@ -280,6 +308,11 @@ impl MsiApp {
                 self.error = Some("Device scan stopped unexpectedly".into());
             }
         }
+
+        if self.pending_rescan && !self.loading {
+            self.pending_rescan = false;
+            self.start_scan();
+        }
     }
 
     fn apply_scan(&mut self, scan: ScanResult) {
@@ -288,14 +321,20 @@ impl MsiApp {
         self.invalid_limits.clear();
 
         for device in &self.devices {
+            let id = device.info.instance_id.clone();
             self.limit_buffers.insert(
-                device.info.instance_id.clone(),
+                id.clone(),
                 device
                     .current
                     .limit
                     .map(|value| value.to_string())
                     .unwrap_or_default(),
             );
+            if let Some(limit) = device.current.limit
+                && !(1..=2048).contains(&limit)
+            {
+                self.invalid_limits.insert(id);
+            }
         }
 
         let still_present = self.selected.as_ref().is_some_and(|selected| {
@@ -429,6 +468,17 @@ impl MsiApp {
         }
     }
 
+    pub fn reload_backups(&mut self) {
+        self.backups = msi_core::list_backups(&msi_core::platform::app_dir());
+        if self.last_backup.as_ref().is_none_or(|path| !path.exists()) {
+            self.last_backup = self
+                .backups
+                .iter()
+                .find(|backup| backup.error.is_none())
+                .map(|backup| backup.directory.clone());
+        }
+    }
+
     pub fn apply_changes(&mut self, ctx: &egui::Context) {
         if !self.admin {
             self.set_toast(
@@ -444,11 +494,41 @@ impl MsiApp {
             );
             return;
         }
+        if self.loading {
+            self.set_toast(
+                "Wait for the device scan to finish before applying",
+                ToastKind::Error,
+            );
+            return;
+        }
 
         let changes = build_change_plan(&self.devices);
         if changes.is_empty() {
             self.dialog = Dialog::None;
             return;
+        }
+
+        // Re-read every device before creating the backup. This prevents a
+        // multi-device apply from writing the first devices and then failing
+        // stale on a later one.
+        for change in &changes {
+            match read_snapshot(&change.instance_id) {
+                Ok(current) if current == change.before => {}
+                Ok(_) => {
+                    self.dialog = Dialog::Error(format!(
+                        "The registry changed for {} since the scan. Refresh the device list, review the values, and apply again.",
+                        change.name
+                    ));
+                    return;
+                }
+                Err(error) => {
+                    self.dialog = Dialog::Error(format!(
+                        "Could not re-read {} before applying:\n\n{error}",
+                        change.name
+                    ));
+                    return;
+                }
+            }
         }
 
         let backup_paths = match create_backup(&msi_core::platform::app_dir(), &changes) {
@@ -522,6 +602,23 @@ impl MsiApp {
             );
             return;
         }
+        if self.loading {
+            self.dialog = Dialog::Error(
+                "Wait for the device scan to finish before resetting a device.".into(),
+            );
+            return;
+        }
+        if self
+            .devices
+            .iter()
+            .any(|device| device.info.instance_id != instance_id && device.dirty())
+        {
+            self.dialog = Dialog::Error(
+                "Apply or discard unsaved changes on the other devices before resetting this one."
+                    .into(),
+            );
+            return;
+        }
         let Some(device) = self
             .devices
             .iter()
@@ -532,11 +629,20 @@ impl MsiApp {
             return;
         };
 
+        let live_snapshot = match read_snapshot(instance_id) {
+            Ok(snapshot) => snapshot,
+            Err(error) => {
+                self.dialog = Dialog::Error(format!(
+                    "Could not read the current values before resetting:\n\n{error}"
+                ));
+                return;
+            }
+        };
         let change = DeviceChange {
             instance_id: device.info.instance_id.clone(),
             name: device.info.name.clone(),
             registry_path: device.info.registry_path.clone(),
-            before: device.snapshot.clone(),
+            before: live_snapshot,
             after: MsiSettings::default(),
             risk: device.risk(),
         };
@@ -550,9 +656,10 @@ impl MsiApp {
             }
         };
 
+        let backup_dir = backup_paths.directory;
         match msi_core::reset_device(instance_id) {
             Ok(_) => {
-                self.last_backup = Some(backup_paths.directory);
+                self.last_backup = Some(backup_dir);
                 self.pending_reboot = true;
                 self.dialog = Dialog::None;
                 self.set_toast("Device reset to Windows default", ToastKind::Success);
@@ -560,12 +667,15 @@ impl MsiApp {
                 ctx.request_repaint();
             }
             Err(error) => {
-                self.dialog = Dialog::Error(error.to_string());
+                self.last_backup = Some(backup_dir);
+                self.dialog = Dialog::Error(format!(
+                    "The reset failed, but the current state was backed up.\n\n{error}"
+                ));
             }
         }
     }
 
-    pub fn restore_backup(&mut self, path: &std::path::Path, ctx: &egui::Context) {
+    pub fn restore_backup(&mut self, selection: &BackupSelection, ctx: &egui::Context) {
         if !self.admin {
             self.set_toast(
                 "Restart as administrator to restore a backup",
@@ -573,12 +683,78 @@ impl MsiApp {
             );
             return;
         }
-        match load_backup(path) {
-            Ok(bundle) => {
-                let report = restore_backup(&bundle);
+        if self.loading {
+            self.dialog = Dialog::Error(
+                "Wait for the device scan to finish before restoring a backup.".into(),
+            );
+            return;
+        }
+        if self.dirty_count() > 0 {
+            self.dialog = Dialog::Error(
+                "Apply or discard your unsaved changes before restoring a backup.".into(),
+            );
+            return;
+        }
+
+        let bundle = selection.bundle.as_ref();
+        let mut changes = Vec::with_capacity(bundle.changes.len());
+        for backup_device in &bundle.changes {
+            let Some(device) = self
+                .devices
+                .iter()
+                .find(|device| device.info.instance_id == backup_device.instance_id)
+            else {
+                self.dialog = Dialog::Error(format!(
+                    "Could not restore that backup because this device is no longer present:\n\n{}",
+                    backup_device.name
+                ));
+                return;
+            };
+            let live_snapshot = match read_snapshot(&backup_device.instance_id) {
+                Ok(snapshot) => snapshot,
+                Err(error) => {
+                    self.dialog = Dialog::Error(format!(
+                        "Could not read the current values for {} before restoring:\n\n{error}",
+                        backup_device.name
+                    ));
+                    return;
+                }
+            };
+            changes.push(DeviceChange {
+                instance_id: device.info.instance_id.clone(),
+                name: device.info.name.clone(),
+                registry_path: device.info.registry_path.clone(),
+                after: live_snapshot.settings(),
+                before: live_snapshot,
+                risk: device.risk(),
+            });
+        }
+
+        let backup_paths = if changes.is_empty() {
+            None
+        } else {
+            match create_backup(&msi_core::platform::app_dir(), &changes) {
+                Ok(paths) => Some(paths),
+                Err(error) => {
+                    self.dialog = Dialog::Error(format!(
+                        "The restore was not performed because the current state could not be backed up.\n\n{error}"
+                    ));
+                    return;
+                }
+            }
+        };
+
+        match restore_backup(bundle) {
+            Ok(report) => {
+                if let Some(paths) = backup_paths {
+                    self.last_backup = Some(paths.directory);
+                }
                 self.dialog = Dialog::None;
-                if report.failed.is_empty() {
+                if !report.succeeded.is_empty() {
                     self.pending_reboot = true;
+                    self.start_scan();
+                }
+                if report.failed.is_empty() {
                     self.set_toast(
                         format!(
                             "Restored {} device(s). Reboot to activate.",
@@ -586,7 +762,6 @@ impl MsiApp {
                         ),
                         ToastKind::Success,
                     );
-                    self.start_scan();
                 } else {
                     self.set_toast(
                         format!(
@@ -596,11 +771,20 @@ impl MsiApp {
                         ),
                         ToastKind::Error,
                     );
+                    self.dialog = Dialog::Error(format!(
+                        "Some devices could not be restored:\n\n{}",
+                        report
+                            .failed
+                            .iter()
+                            .map(|(name, error)| format!("• {name}: {error}"))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    ));
                 }
                 ctx.request_repaint();
             }
             Err(error) => {
-                self.dialog = Dialog::Error(format!("Could not read that backup:\n\n{error}"));
+                self.dialog = Dialog::Error(format!("Could not restore that backup:\n\n{error}"));
             }
         }
     }
@@ -608,10 +792,7 @@ impl MsiApp {
     pub fn delete_backup(&mut self, path: &std::path::Path, ctx: &egui::Context) {
         match msi_core::delete_backup(&msi_core::platform::app_dir(), path) {
             Ok(()) => {
-                self.backups = msi_core::list_backups(&msi_core::platform::app_dir());
-                if self.last_backup.as_deref() == Some(path) {
-                    self.last_backup = self.backups.first().map(|backup| backup.directory.clone());
-                }
+                self.reload_backups();
                 self.dialog = Dialog::Backups;
                 self.set_toast("Backup deleted", ToastKind::Info);
                 ctx.request_repaint();
@@ -622,7 +803,23 @@ impl MsiApp {
         }
     }
 
+    pub fn delete_unreadable_backup(&mut self, path: &std::path::Path, ctx: &egui::Context) {
+        match msi_core::delete_unreadable_backup(&msi_core::platform::app_dir(), path) {
+            Ok(()) => {
+                self.reload_backups();
+                self.dialog = Dialog::Backups;
+                self.set_toast("Backup folder deleted", ToastKind::Info);
+                ctx.request_repaint();
+            }
+            Err(error) => {
+                self.dialog =
+                    Dialog::Error(format!("Could not delete that backup folder:\n\n{error}"));
+            }
+        }
+    }
+
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        let dialog_open = !matches!(self.dialog, Dialog::None);
         let (refresh, search, apply, escape) = ctx.input(|input| {
             (
                 input.key_pressed(egui::Key::R) && input.modifiers.ctrl,
@@ -632,14 +829,39 @@ impl MsiApp {
             )
         });
 
-        if refresh {
+        if !dialog_open && refresh {
             self.request_refresh();
         }
-        if search {
+        if !dialog_open && search {
             self.focus_search = true;
         }
-        if apply && self.admin && self.dirty_count() > 0 && self.invalid_limits.is_empty() {
+        if !dialog_open
+            && apply
+            && self.admin
+            && !self.loading
+            && self.dirty_count() > 0
+            && self.invalid_limits.is_empty()
+            && self.error.is_none()
+        {
             self.dialog = Dialog::Apply;
+        }
+        if !dialog_open && apply && self.admin && self.dirty_count() > 0 {
+            if !self.invalid_limits.is_empty() {
+                self.set_toast(
+                    "Fix the highlighted message limits before applying",
+                    ToastKind::Error,
+                );
+            } else if self.error.is_some() {
+                self.set_toast(
+                    "Refresh the device list and resolve the scan error before applying",
+                    ToastKind::Error,
+                );
+            } else if self.loading {
+                self.set_toast(
+                    "Wait for the device scan to finish before applying",
+                    ToastKind::Error,
+                );
+            }
         }
         if escape {
             self.dialog = Dialog::None;
@@ -696,7 +918,7 @@ impl MsiApp {
                         )
                         .clicked()
                         {
-                            self.backups = msi_core::list_backups(&msi_core::platform::app_dir());
+                            self.reload_backups();
                             self.dialog = Dialog::Backups;
                         }
                         if widgets::ghost_icon_button(
@@ -788,6 +1010,7 @@ impl MsiApp {
                         let apply_enabled = self.admin
                             && self.dirty_count() > 0
                             && self.invalid_limits.is_empty()
+                            && self.error.is_none()
                             && !self.loading;
                         if widgets::primary_icon_button(
                             ui,
@@ -817,7 +1040,7 @@ impl MsiApp {
 
     fn render_bottom(&mut self, ui: &mut Ui, palette: Palette) {
         egui::Panel::bottom("status")
-            .exact_size(30.0)
+            .exact_size(34.0)
             .frame(
                 Frame::new()
                     .fill(palette.surface_alt)
@@ -826,7 +1049,7 @@ impl MsiApp {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     if self.loading {
-                        ui.spinner();
+                        ui.add(egui::Spinner::new().size(14.0));
                         ui.label(
                             RichText::new("Scanning PCI devices...")
                                 .size(11.5)
@@ -844,6 +1067,50 @@ impl MsiApp {
                             .size(11.5)
                             .color(palette.muted),
                         );
+                        if !self.invalid_limits.is_empty() {
+                            ui.label(
+                                RichText::new(format!(
+                                    "· {} invalid limit{}",
+                                    self.invalid_limits.len(),
+                                    if self.invalid_limits.len() == 1 { "" } else { "s" }
+                                ))
+                                .size(11.5)
+                                .color(palette.danger),
+                            )
+                            .on_hover_text(
+                                "Fix the highlighted message limits before applying",
+                            );
+                        }
+                        let issue_count = self.warnings.len() + self.skipped_problem;
+                        if issue_count > 0 {
+                            let response = ui
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new(format!("· {issue_count} scan issue{}", if issue_count == 1 { "" } else { "s" }))
+                                            .size(11.5)
+                                            .color(palette.warning),
+                                    )
+                                    .frame(false),
+                                )
+                                .on_hover_text("Show scan warnings and skipped devices");
+                            if response.clicked() {
+                                let mut details = self.warnings.clone();
+                                if self.skipped_problem > 0 {
+                                    details.push(format!(
+                                        "{} device(s) were skipped because Windows reported a problem code.",
+                                        self.skipped_problem
+                                    ));
+                                }
+                                self.dialog = Dialog::Error(format!(
+                                    "Scan warnings:\n\n{}",
+                                    details
+                                        .iter()
+                                        .map(|warning| format!("• {warning}"))
+                                        .collect::<Vec<_>>()
+                                        .join("\n")
+                                ));
+                            }
+                        }
                     }
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -855,6 +1122,7 @@ impl MsiApp {
                                     .strong(),
                             );
                         } else if let Some(backup) = &self.last_backup
+                            && backup.exists()
                             && ui
                                 .add(
                                     egui::Button::new(
@@ -864,10 +1132,14 @@ impl MsiApp {
                                     )
                                     .frame(false),
                                 )
-                                .on_hover_text(backup.display().to_string())
+                                .on_hover_text(format!(
+                                    "Open the Backups dialog\n{}",
+                                    backup.display()
+                                ))
                                 .clicked()
                         {
-                            self.open_backups_folder();
+                            self.reload_backups();
+                            self.dialog = Dialog::Backups;
                         }
                     });
                 });
@@ -964,7 +1236,7 @@ impl MsiApp {
                             ui.label(RichText::new("Scanning PCI devices...").color(palette.muted));
                         });
                     });
-                } else if self.devices.is_empty() {
+                } else if self.devices.is_empty() && self.error.is_none() {
                     ui.centered_and_justified(|ui| {
                         ui.vertical_centered(|ui| {
                             ui.label(
@@ -980,6 +1252,13 @@ impl MsiApp {
                             );
                         });
                     });
+                } else if self.devices.is_empty() {
+                    ui.centered_and_justified(|ui| {
+                        ui.label(
+                            RichText::new("Fix the scan error above and try again.")
+                                .color(palette.muted),
+                        );
+                    });
                 } else {
                     table::render(self, ui, palette);
                 }
@@ -987,11 +1266,19 @@ impl MsiApp {
     }
 
     fn render_details(&mut self, ui: &mut Ui, palette: Palette) {
+        let viewport_width = ui.ctx().content_rect().width();
+        let details_width = if viewport_width < 1100.0 {
+            285.0
+        } else if viewport_width < 1250.0 {
+            330.0
+        } else {
+            370.0
+        };
         egui::Panel::right("details")
-            .resizable(false)
-            .default_size(370.0)
-            .min_size(370.0)
-            .max_size(370.0)
+            .resizable(true)
+            .default_size(details_width)
+            .min_size(280.0)
+            .max_size(420.0)
             .frame(
                 Frame::new()
                     .fill(palette.surface)
@@ -1114,6 +1401,24 @@ impl eframe::App for MsiApp {
         let ctx = ui.ctx().clone();
         self.poll_scan(&ctx);
         self.handle_shortcuts(&ctx);
+
+        // Closing the window must not silently discard staged edits. Keep the
+        // close request pending while the confirmation modal is open.
+        if ctx.input(|input| input.viewport().close_requested()) && !self.allow_close {
+            let dirty = self.dirty_count();
+            if dirty > 0 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.dialog = Dialog::ConfirmExit;
+            }
+        }
+
+        // A previously focused background control must not keep receiving
+        // typing while a modal is open.
+        let dialog_open = !matches!(self.dialog, Dialog::None);
+        if dialog_open && !self.dialog_was_open {
+            ctx.memory_mut(|memory| memory.stop_text_input());
+        }
+        self.dialog_was_open = dialog_open;
 
         theme::apply_window_effects(&ctx, self.theme.dark);
 

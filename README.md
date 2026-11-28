@@ -2,7 +2,7 @@
 
 **A portable, open-source MSI (Message Signaled Interrupts) manager for Windows 10 and 11.**
 
-One executable. No installer. No services. No telemetry. No network access.
+One executable. No installer. No services. No telemetry. No network client or automatic requests.
 
 [![CI](https://github.com/1stcorazon/msi-mode-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/1stcorazon/msi-mode-manager/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/1stcorazon/msi-mode-manager?display_name=release)](https://github.com/1stcorazon/msi-mode-manager/releases)
@@ -11,7 +11,7 @@ One executable. No installer. No services. No telemetry. No network access.
 
 > **MSI** here means **Message Signaled Interrupts**. This project is not affiliated with Micro-Star International (MSI), Microsoft, AMD, NVIDIA, or the author of the original MSI Utility v3.
 
-> **This tool changes device interrupt settings.** Read [Safety](docs/safety.md) before applying changes to storage or display devices. A reboot is required for changes to take effect.
+> **This tool changes device interrupt settings.** Read [Safety](docs/safety.md) before applying changes to storage, display, or boot-critical system devices. A reboot is required for changes to take effect.
 
 ![MSI Mode Manager in dark mode](docs/images/main-dark.png)
 
@@ -30,11 +30,11 @@ The original MSI Utility v3 is a small closed-source WinForms tool. This project
 - Read-only device listing **without administrator rights**
 - Automatic backup and a double-clickable `.reg` undo file before every write
 - A single portable executable with no runtime installation
-- Source code and a reproducible public build pipeline
+- Source code and a public CI/release pipeline with build-provenance attestations
 
 The original application is not included and its code or assets are not used here.
 
-> **Development status:** pre-release. The UI and core behavior are implemented; the first public release will be tagged after manual validation on real hardware.
+> **Release status:** v1.0.0, first stable release.
 
 ## Features
 
@@ -60,9 +60,9 @@ End users install nothing:
 - One `msi-mode-manager.exe` built with the static MSVC runtime
 - No DLLs, installer, WebView2, Node.js, Python, or background service
 - No `AppData`/`ProgramData` configuration, logs, or cache
-- No telemetry and no network requests
+- No telemetry and no network client or automatic requests
 - The app writes only the registry values you explicitly apply
-- Backups and undo files are created **only when you apply or reset**, next to the executable
+- Backups and undo files are created **when you apply, reset, or restore**, next to the executable
 - Delete the folder and the app and its backups are gone
 
 Applied MSI settings remain in Windows by design. Use **Restore** or **Reset** before deleting the app if you want to revert them.
@@ -94,16 +94,18 @@ Windows 7/8/8.1, ARM64, and 32-bit builds are not currently provided.
 Every release includes SHA-256 checksums and a GitHub build-provenance attestation. Verify the ZIP before running it:
 
 ```powershell
-Get-FileHash .\msi-mode-manager-v0.2.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\msi-mode-manager-v1.0.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Or verify the build attestation:
 
 ```powershell
-gh attestation verify .\msi-mode-manager-v0.2.0-windows-x64.zip --repo 1stcorazon/msi-mode-manager
+gh attestation verify .\msi-mode-manager-v1.0.0-windows-x64.zip --repo 1stcorazon/msi-mode-manager
 ```
 
 The executable is currently unsigned, so Windows SmartScreen may show a warning. If you prefer, build it yourself from source using the instructions below.
+
+> **Portable elevation note:** the app can restart itself elevated. Keep the executable in a folder that only you can write to, and verify the release checksum before running it. Dependent DLL lookup is restricted to System32, but no application can protect against a replaced executable — that requires code signing or an admin-owned install location.
 
 ## Build from source
 

@@ -4,34 +4,90 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
+  policy:
+    name: Dependency policy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Cargo Deny
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
+
   release:
     name: Build portable release
+    needs: policy
     runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
 
       - name: Cache Rust
         uses: Swatinem/rust-cache@v2
 
+      - name: Verify tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $match = Select-String -Path Cargo.toml -Pattern '^version = "([0-9]+\.[0-9]+\.[0-9]+)"' | Select-Object -First 1
+          if (-not $match) { throw "Could not read the workspace version from Cargo.toml" }
+          $version = $match.Matches.Groups[1].Value
+          if ($tag -ne "v$version") {
+            throw "Tag $tag does not match the Cargo.toml version v$version"
+          }
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --locked
+
       - name: Build
         run: cargo build --release --locked
+
+      - name: Verify portable binary
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio C++ tools not found" }
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          $imports = & $dumpbin.FullName /dependents "target\release\msi-mode-manager.exe"
+          $bad = $imports | Select-String -Pattern 'VCRUNTIME|MSVCP|api-ms-win-crt|ucrtbase'
+          if ($bad) { throw "Release binary imports a non-static runtime DLL" }
+          $loadconfig = & $dumpbin.FullName /loadconfig "target\release\msi-mode-manager.exe"
+          if (-not ($loadconfig | Select-String -Pattern '0800 Dependent Load Flag')) {
+            throw "Release binary is missing /DEPENDENTLOADFLAG:0x800"
+          }
 
       - name: Package portable ZIP
         shell: pwsh
@@ -44,9 +100,18 @@ jobs:
           Copy-Item "README.md" "$name/README.txt"
           Copy-Item "LICENSE" "$name/"
           Copy-Item "THIRD_PARTY_NOTICES.md" "$name/"
+          Copy-Item "SECURITY.md" "$name/"
+          Copy-Item "CONTRIBUTING.md" "$name/"
+          Copy-Item "CODE_OF_CONDUCT.md" "$name/"
+          Copy-Item "docs" "$name/docs" -Recurse
           Compress-Archive -Path "$name/*" -DestinationPath "$name.zip" -Force
           $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name.zip" | Set-Content "$name.zip.sha256"
+          $checksum = "$hash  $name.zip`n"
+          [System.IO.File]::WriteAllText(
+            (Join-Path (Get-Location) "$name.zip.sha256"),
+            $checksum,
+            [System.Text.UTF8Encoding]::new($false)
+          )
           Get-Item "$name.zip" | Select-Object Name, Length
 
       - name: Attest build provenance

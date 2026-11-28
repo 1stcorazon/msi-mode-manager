@@ -1,7 +1,8 @@
 [advisories]
-yanked = "warn"
+yanked = "deny"
 
 [bans]
+wildcards = "deny"
 multiple-versions = "allow"
 deny = [
     { name = "reqwest" },
@@ -24,8 +25,6 @@ allow = [
     "ISC",
     "Unicode-3.0",
     "Zlib",
-    "OFL-1.1",
-    "Ubuntu-font-1.0",
 ]
 confidence-threshold = 0.8
 

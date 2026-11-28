@@ -74,8 +74,8 @@ The minimum window size is 1160 × 660. Resize the window; the table columns and
 
 ## High-DPI / scaling issues
 
-The app is per-monitor DPI aware and uses Segoe UI Variable/System fonts. If text looks too large or small, check Windows display scaling. Report a screenshot and your scaling percentage if you find a layout issue.
+The app is per-monitor DPI aware and uses Segoe UI plus the system Fluent icon font. If text looks too large or small, check Windows display scaling. Report a screenshot and your scaling percentage if you find a layout issue.
 
 ## Windows 7/8.1 or ARM64
 
-Only Windows 10/11 x64 is currently built and tested. The code uses modern SetupAPI/Cfgmgr32 APIs and is not packaged for other targets.
+Only Windows 10/11 x64 is currently built; release validation is performed on Windows 11. The code uses modern SetupAPI/Cfgmgr32 APIs and is not packaged for other targets.

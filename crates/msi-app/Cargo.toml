@@ -2,8 +2,10 @@
 name = "msi-mode-manager"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+publish = false
 description = "Portable MSI mode manager for Windows"
 
 [[bin]]
@@ -11,14 +13,16 @@ name = "msi-mode-manager"
 path = "src/main.rs"
 
 [dependencies]
-eframe = { version = "0.37", default-features = false, features = ["clipboard", "default_fonts", "glow"] }
-egui = "0.37"
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "glow", "system_fonts"] }
+egui = { version = "0.37", default-features = false }
 egui_extras = "0.37"
 image = { version = "0.25", default-features = false, features = ["png"] }
-msi-core = { path = "../msi-core" }
+msi-core = { version = "1.0.0", path = "../msi-core" }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }

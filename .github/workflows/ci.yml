@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -39,6 +41,36 @@ jobs:
       - name: Release build
         run: cargo build --workspace --release --locked
 
+      - name: Verify static CRT imports
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio C++ tools not found" }
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          $imports = & $dumpbin.FullName /dependents "target\release\msi-mode-manager.exe"
+          $imports | Select-String '\.dll'
+          $bad = $imports | Select-String -Pattern 'VCRUNTIME|MSVCP|api-ms-win-crt|ucrtbase'
+          if ($bad) { throw "Release binary imports a non-static runtime DLL" }
+          $loadconfig = & $dumpbin.FullName /loadconfig "target\release\msi-mode-manager.exe"
+          if (-not ($loadconfig | Select-String -Pattern '0800 Dependent Load Flag')) {
+            throw "Release binary is missing /DEPENDENTLOADFLAG:0x800"
+          }
+
+      - name: Packaging smoke test
+        shell: pwsh
+        run: |
+          $name = "ci-package"
+          New-Item -ItemType Directory -Force -Path $name | Out-Null
+          Copy-Item "target\release\msi-mode-manager.exe" "$name/"
+          Copy-Item "README.md" "$name/README.txt"
+          Copy-Item "LICENSE" "$name/"
+          Copy-Item "THIRD_PARTY_NOTICES.md" "$name/"
+          Copy-Item "docs" "$name/docs" -Recurse
+          Compress-Archive -Path "$name/*" -DestinationPath "$name.zip" -Force
+          $zip = Get-Item "$name.zip"
+          if ($zip.Length -le 0) { throw "Packaging produced an empty ZIP" }
+
   dependencies:
     name: Dependency policy
     runs-on: ubuntu-latest
@@ -46,6 +78,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Cargo Deny
         uses: EmbarkStudios/cargo-deny-action@v2

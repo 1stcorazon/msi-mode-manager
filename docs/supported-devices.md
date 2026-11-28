@@ -38,7 +38,7 @@ Not automatically. The app can display and edit the standard MSI values for any 
 - Some drivers ignore or override the registry values.
 - Vendor-specific quirks are not detected.
 
-The **Supported modes** column shows what Windows reports. If it says line-based only, MSI cannot be enabled through this tool. If it says unknown, the app displays that fact without guessing.
+The **MODES** column shows what Windows reports. If it says line-based only, MSI cannot be enabled through this tool. If it says unknown, the app displays that fact without guessing.
 
 ## Driver updates
 

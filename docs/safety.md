@@ -42,7 +42,7 @@ backups\
 - `backup.json` is used by **Backups → Restore**.
 - `undo.reg` is a standard Registry Editor file that restores the previous values. It is useful if the app cannot start or Windows is in Safe Mode.
 
-The backup contains only the affected device registry values and the applied settings. No personal data is collected.
+The backup contains the affected device names, instance IDs, registry values, and the applied settings. It never leaves your computer and is not transmitted anywhere.
 
 If the app's folder is read-only, the backup cannot be created. The app will refuse to apply changes rather than write without a safety net. Move the app to a writable folder.
 
@@ -50,7 +50,7 @@ If the app's folder is read-only, the backup cannot be created. The app will ref
 
 ### From the app
 
-Open **Backups**, choose the timestamped backup, and confirm **Restore**. Reboot afterward.
+Open **Backups**, choose the timestamped backup, and confirm **Restore**. A new backup of the current state is created first. Reboot afterward.
 
 ### With `undo.reg`
 

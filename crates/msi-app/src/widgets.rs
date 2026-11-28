@@ -30,9 +30,30 @@ pub enum Icon {
     Warning,
     Copy,
     Link,
+    Undo,
 }
 
 impl Icon {
+    pub fn accessible_name(self) -> &'static str {
+        match self {
+            Self::Sun => "Light theme",
+            Self::Moon => "Dark theme",
+            Self::Shield => "Administrator",
+            Self::Lock => "Locked",
+            Self::Refresh => "Refresh",
+            Self::Folder => "Open folder",
+            Self::Info => "Information",
+            Self::Check => "Confirm",
+            Self::Close => "Close",
+            Self::ChevronDown => "Expand",
+            Self::Delete => "Delete",
+            Self::Warning => "Warning",
+            Self::Copy => "Copy",
+            Self::Link => "Open link",
+            Self::Undo => "Restore",
+        }
+    }
+
     pub fn glyph(self) -> &'static str {
         match self {
             // Segoe Fluent Icons / Segoe MDL2 Assets codepoints.
@@ -50,6 +71,7 @@ impl Icon {
             Self::Warning => "\u{E7BA}",
             Self::Copy => "\u{E8C8}",
             Self::Link => "\u{E71B}",
+            Self::Undo => "\u{E7A7}",
         }
     }
 }
@@ -381,6 +403,13 @@ fn animated_button(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), sense);
+    let accessible_label = if label.is_empty() {
+        icon.map(Icon::accessible_name).unwrap_or("Button")
+    } else {
+        label
+    };
+    response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, accessible_label));
 
     let hovered = enabled && response.hovered();
     let pressed = enabled && response.is_pointer_button_down_on();

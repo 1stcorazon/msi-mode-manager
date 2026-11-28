@@ -1,6 +1,8 @@
 # Third-party notices
 
-MSI Mode Manager is distributed under the MIT license. It uses the following direct dependencies. Transitive dependencies are resolved by Cargo and can be listed with `cargo tree` or `cargo metadata`.
+MSI Mode Manager is distributed under the MIT license.
+
+## Direct dependencies
 
 | Crate | License | Purpose |
 |---|---|---|
@@ -8,9 +10,6 @@ MSI Mode Manager is distributed under the MIT license. It uses the following dir
 | `egui` | MIT OR Apache-2.0 | Immediate-mode UI |
 | `egui_extras` | MIT OR Apache-2.0 | Table layout |
 | `image` | MIT OR Apache-2.0 | Embedded window icon decoding |
-| `arboard` | MIT OR Apache-2.0 | System clipboard integration |
-| `clipboard-win` | BSL-1.0 | Windows clipboard backend (transitive) |
-| `error-code` | BSL-1.0 | Clipboard error type (transitive) |
 | `windows-sys` | MIT OR Apache-2.0 | Win32 API bindings |
 | `winreg` | MIT | Registry access |
 | `serde` | MIT OR Apache-2.0 | Serialization |
@@ -18,7 +17,18 @@ MSI Mode Manager is distributed under the MIT license. It uses the following dir
 | `thiserror` | MIT OR Apache-2.0 | Typed errors |
 | `winres` | MIT | Windows icon/version resource (build only) |
 
-The application embeds no third-party fonts. It loads Segoe UI/Consolas from the local Windows installation at runtime. The app icon is original artwork created for this project.
+## Notable transitive dependencies
+
+`eframe`'s clipboard integration pulls in `arboard` (MIT OR Apache-2.0),
+`clipboard-win` (BSL-1.0), and `error-code` (BSL-1.0). Accessibility uses
+`accesskit_windows` (MIT OR Apache-2.0). The complete dependency graph and
+licenses are available with `cargo tree` and `cargo metadata`; the repository's
+`cargo deny` configuration enforces an allowlist.
+
+The application embeds no third-party fonts. It loads Segoe UI, Consolas, and
+Segoe Fluent Icons from the local Windows installation at runtime and uses
+Windows' system font fallback for other scripts. The app icon is original
+artwork created for this project.
 
 The original **MSI Utility v3** is referenced as prior art and inspiration. No source code, binary, or artwork from that application is included.
 

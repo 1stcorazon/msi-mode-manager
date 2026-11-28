@@ -11,6 +11,10 @@ msi-mode-manager.exe
 README.txt
 LICENSE
 THIRD_PARTY_NOTICES.md
+SECURITY.md
+CONTRIBUTING.md
+CODE_OF_CONDUCT.md
+docs\
 ```
 
 There is no installer, MSI package, service, driver, scheduled task, startup entry, shell extension, tray icon, or updater.
@@ -31,7 +35,7 @@ The executable is built with:
 | Open Regedit | none (Regedit may write its own last-key state) | none written by this app |
 | Apply changes | `backups\<timestamp>\backup.json` and `undo.reg` next to the exe | only the approved MSI values |
 | Reset a device | same backup files | deletes the approved MSI values |
-| Restore a backup | none new | writes the backed-up values |
+| Restore a backup | new backup of the current state | writes the backed-up values |
 | Exit | none | none |
 
 The app does not create or use:
@@ -49,7 +53,7 @@ Window size, theme, search, and selections are not persisted. The app starts in 
 
 ## Backups are the only app-created files
 
-A backup is created **only when you apply or reset**, never on launch. It lives next to the executable:
+A backup is created **when you apply, reset, or restore**, never on launch. It lives next to the executable:
 
 ```
 backups\

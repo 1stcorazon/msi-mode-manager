@@ -26,7 +26,7 @@ No. The app has no telemetry and no network client. The About dialog can open th
 
 ## What files does it create?
 
-Only a timestamped `backups\` folder next to the executable, and only when you apply or reset changes. It contains `backup.json` and `undo.reg`. There is no config, log, cache, or AppData folder.
+Only a timestamped `backups\` folder next to the executable, and only when you apply, reset, or restore changes. It contains `backup.json` and `undo.reg`. There is no config, log, cache, or AppData folder.
 
 ## Why does it need administrator rights?
 
@@ -46,7 +46,7 @@ No. It displays the current MSI, priority, and message-limit values plus factual
 
 ## Why is a GPU or NVMe drive marked high risk?
 
-Those devices are often required to boot Windows or initialize the display. A bad interrupt configuration can cause a black screen, storage errors, or a boot failure. The app still allows it, but warns and creates a backup.
+Those devices, along with boot-critical root ports and bridges, are often required to boot Windows or initialize the display. A bad interrupt configuration can cause a black screen, storage errors, or a boot failure. The app still allows it, but warns and creates a backup.
 
 ## Do I need to reboot?
 

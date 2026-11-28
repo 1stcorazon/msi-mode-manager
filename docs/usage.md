@@ -35,7 +35,7 @@ The filter chips count:
 - **All** — every listed device
 - **MSI capable** — devices whose hardware reports MSI/MSI-X support or that currently use MSI
 - **Modified** — rows with unsaved changes
-- **High risk** — storage/display class devices
+- **High risk** - storage, display, or boot-critical system devices (root ports, bridges, chipsets, interrupt controllers)
 
 Click a column header to sort. Click a device name to select it and view its details.
 
@@ -86,7 +86,7 @@ If a device changed since the scan, the app refuses to overwrite it and asks you
 
 ### Restore a backup
 
-Open **Backups** and choose a timestamped backup. The dialog lists the devices in the backup. Click **Restore** and reboot.
+Open **Backups** and choose a timestamped backup. The dialog lists the devices in the backup. The app backs up the current state first, then restores the selected values. Click **Restore** and reboot.
 
 ### Delete a backup
 
@@ -125,7 +125,7 @@ Refreshing with unsaved changes asks for confirmation first.
 
 ## Files created
 
-The app creates files only when you apply or reset:
+The app creates files only when you apply, reset, or restore:
 
 ```
 backups\<timestamp>\backup.json
