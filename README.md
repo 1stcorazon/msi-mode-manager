@@ -43,7 +43,7 @@ The original application is not included and its code or assets are not used her
 - Timestamped JSON backup plus a `.reg` undo file before writes
 - Restore a previous backup or reset a device to the Windows default
 - Search, filtering, sorting, and a modified-only view
-- Dark and light themes, high-DPI aware, keyboard shortcuts
+- Dark-first Fluent UI with animated buttons, a light-theme toggle, high-DPI awareness, and keyboard shortcuts
 - Read-only mode when not elevated; explicit “Restart as administrator”
 
 ## Portable by design

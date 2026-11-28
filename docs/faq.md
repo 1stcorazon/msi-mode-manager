@@ -85,4 +85,4 @@ The MIT license permits commercial use, modification, and redistribution, provid
 
 ## Why does the app not remember my window size or theme?
 
-Persistence would require a config file or registry entry, which conflicts with the no-trace portable design. The app starts with defaults every run.
+Persistence would require a config file or registry entry, which conflicts with the no-trace portable design. The app starts in **dark mode** with default window geometry every run. Use the sun/moon button in the header to switch themes for the current session.

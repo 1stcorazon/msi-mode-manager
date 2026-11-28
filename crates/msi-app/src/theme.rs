@@ -13,11 +13,19 @@ pub struct Theme {
 
 impl Theme {
     pub fn detect() -> Self {
-        let dark = msi_core::platform::system_dark_mode();
-        let accent = system_accent(dark);
+        // The app intentionally starts in dark mode; the theme toggle remains
+        // available without persisting a setting.
+        let dark = true;
+        let accent = accent_for(dark);
         Self { dark, accent }
     }
+}
 
+pub fn accent_for(dark: bool) -> Color32 {
+    system_accent(dark)
+}
+
+impl Theme {
     pub fn palette(self) -> Palette {
         if self.dark {
             Palette {
@@ -178,6 +186,9 @@ pub fn apply(ctx: &egui::Context, theme: Theme) {
     style.spacing.interact_size = Vec2::new(28.0, 28.0);
     style.spacing.combo_width = 100.0;
     style.spacing.indent = 18.0;
+    style.animation_time = 0.14;
+    style.interaction.selectable_labels = false;
+    style.interaction.multi_widget_text_select = false;
     style.text_styles.insert(
         TextStyle::Small,
         FontId::new(11.5, FontFamily::Proportional),

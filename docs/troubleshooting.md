@@ -70,7 +70,7 @@ Paste it into Registry Editor's address bar. **Open Regedit** launches the edito
 
 ## The app window is too small / columns are clipped
 
-The minimum window size is 1160 × 660. Resize the window or drag the divider between the table and details pane. The table's columns are resizable.
+The minimum window size is 1160 × 660. Resize the window; the table columns and details pane are intentionally fixed to avoid accidental drag handles. If the layout is clipped at a very small size, maximize the window or use 100% display scaling.
 
 ## High-DPI / scaling issues
 

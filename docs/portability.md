@@ -45,7 +45,7 @@ The app does not create or use:
 - a recent-files list
 - a `Regedit\LastKey` value
 
-Window size, theme, search, and selections are not persisted. The app starts with defaults on every launch.
+Window size, theme, search, and selections are not persisted. The app starts in **dark mode** with default window geometry on every launch.
 
 ## Backups are the only app-created files
 

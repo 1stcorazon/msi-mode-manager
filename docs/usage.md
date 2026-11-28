@@ -13,11 +13,11 @@ C:\Tools\MSI Mode Manager\
 
 Double-click `msi-mode-manager.exe`.
 
-The app starts in **read-only mode**. It can read and display devices without administrator rights, but it cannot edit them. The yellow **READ-ONLY** badge and banner show this state.
+The app starts in **dark mode** and in **read-only mode**. It can read and display devices without administrator rights, but it cannot edit them. The amber **Read-only** badge and banner show this state. The sun/moon button in the header switches to light mode for the current session.
 
 ### Enabling editing
 
-Click **Restart as administrator** in the banner. Windows shows a UAC prompt. After approval, the app restarts with an **ADMINISTRATOR** badge and the table controls become editable.
+Click **Restart as administrator** in the banner. Windows shows a UAC prompt. After approval, the app restarts with an **Administrator** badge and the table controls become editable.
 
 No service is installed and no helper process stays running. The elevated app is the same single executable.
 

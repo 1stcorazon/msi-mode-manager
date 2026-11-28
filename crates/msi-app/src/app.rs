@@ -657,35 +657,62 @@ impl MsiApp {
                     });
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::ghost_button(ui, "Theme", palette)
-                            .on_hover_text("Toggle light or dark theme")
+                        let theme_icon = if self.theme.dark {
+                            widgets::Icon::Sun
+                        } else {
+                            widgets::Icon::Moon
+                        };
+                        if widgets::icon_button(ui, theme_icon, palette, true)
+                            .on_hover_text(if self.theme.dark {
+                                "Switch to light theme"
+                            } else {
+                                "Switch to dark theme"
+                            })
                             .clicked()
                         {
                             self.theme.dark = !self.theme.dark;
-                            self.theme.accent = Theme::detect().accent;
+                            self.theme.accent = theme::accent_for(self.theme.dark);
                             theme::apply(ui.ctx(), self.theme);
                         }
-                        if widgets::secondary_button(ui, "Backups", palette).clicked() {
+                        if widgets::secondary_icon_button(
+                            ui,
+                            widgets::Icon::Archive,
+                            "Backups",
+                            palette,
+                        )
+                        .clicked()
+                        {
                             self.backups = msi_core::list_backups(&msi_core::platform::app_dir());
                             self.dialog = Dialog::Backups;
                         }
-                        if widgets::ghost_button(ui, "About", palette).clicked() {
+                        if widgets::ghost_icon_button(
+                            ui,
+                            widgets::Icon::Info,
+                            "About",
+                            palette,
+                        )
+                        .clicked()
+                        {
                             self.dialog = Dialog::About;
                         }
 
                         if self.admin {
-                            widgets::pill(
+                            widgets::status_badge(
                                 ui,
-                                "ADMINISTRATOR",
+                                "Administrator",
+                                widgets::Icon::Shield,
                                 palette.success,
-                                palette.success.gamma_multiply(0.14),
+                                palette.success.gamma_multiply(0.12),
+                                palette.success.gamma_multiply(0.30),
                             );
                         } else {
-                            widgets::pill(
+                            widgets::status_badge(
                                 ui,
-                                "READ-ONLY",
+                                "Read-only",
+                                widgets::Icon::Lock,
                                 palette.warning,
-                                palette.warning.gamma_multiply(0.14),
+                                palette.warning.gamma_multiply(0.12),
+                                palette.warning.gamma_multiply(0.30),
                             );
                         }
                     });
@@ -729,31 +756,8 @@ impl MsiApp {
                             .filter(|device| filter.matches(device))
                             .count();
                         let label = format!("{} {}", filter.label(), count);
-                        let selected = self.filter == filter;
-                        let chip = egui::Button::selectable(
-                            selected,
-                            RichText::new(label).size(12.0).color(if selected {
-                                palette.accent_text
-                            } else {
-                                palette.muted
-                            }),
-                        )
-                        .fill(if selected {
-                            palette.accent
-                        } else {
-                            palette.surface_alt
-                        })
-                        .stroke(Stroke::new(
-                            1.0,
-                            if selected {
-                                palette.accent
-                            } else {
-                                palette.border
-                            },
-                        ))
-                        .corner_radius(egui::CornerRadius::same(100))
-                        .min_size(Vec2::new(0.0, 26.0));
-                        let response = ui.add(chip);
+                        let response =
+                            widgets::filter_chip(ui, &label, self.filter == filter, palette);
                         let response = if filter == Filter::MsiCapable {
                             response.on_hover_text(
                                 "Devices whose hardware reports MSI/MSI-X support or that currently use MSI. The app cannot force MSI on unsupported hardware.",
@@ -771,12 +775,25 @@ impl MsiApp {
                             && self.dirty_count() > 0
                             && self.invalid_limits.is_empty()
                             && !self.loading;
-                        if widgets::primary_button(ui, "Apply changes", palette, apply_enabled)
-                            .clicked()
+                        if widgets::primary_icon_button(
+                            ui,
+                            widgets::Icon::Check,
+                            "Apply changes",
+                            palette,
+                            apply_enabled,
+                        )
+                        .clicked()
                         {
                             self.dialog = Dialog::Apply;
                         }
-                        if widgets::secondary_button(ui, "Refresh", palette).clicked() {
+                        if widgets::secondary_icon_button(
+                            ui,
+                            widgets::Icon::Refresh,
+                            "Refresh",
+                            palette,
+                        )
+                        .clicked()
+                        {
                             self.request_refresh();
                         }
                     });
@@ -867,8 +884,13 @@ impl MsiApp {
                         .color(palette.text),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::secondary_button(ui, "Restart as administrator", palette)
-                            .clicked()
+                        if widgets::secondary_icon_button(
+                            ui,
+                            widgets::Icon::Shield,
+                            "Restart as administrator",
+                            palette,
+                        )
+                        .clicked()
                         {
                             match msi_core::platform::relaunch_elevated() {
                                 Ok(()) => {
@@ -952,10 +974,10 @@ impl MsiApp {
 
     fn render_details(&mut self, ui: &mut Ui, palette: Palette) {
         egui::Panel::right("details")
-            .resizable(true)
+            .resizable(false)
             .default_size(370.0)
-            .min_size(300.0)
-            .max_size(560.0)
+            .min_size(370.0)
+            .max_size(370.0)
             .frame(
                 Frame::new()
                     .fill(palette.surface)

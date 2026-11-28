@@ -1,4 +1,4 @@
-use eframe::egui::{self, Align, Layout, Margin, RichText, Sense, Stroke, Ui, Vec2};
+use eframe::egui::{self, Align, CursorIcon, Layout, Margin, RichText, Sense, Stroke, Ui, Vec2};
 use egui_extras::{Column, TableBuilder};
 use msi_core::{Risk, props};
 
@@ -49,8 +49,8 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
         .show(ui, |ui| {
             let table = TableBuilder::new(ui)
                 .striped(false)
-                .resizable(true)
                 .sense(Sense::click())
+                .resizable(false)
                 .cell_layout(Layout::left_to_right(Align::Center))
                 .column(Column::exact(18.0))
                 .column(Column::remainder().at_least(220.0))
@@ -159,8 +159,9 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                             body.row(34.0, |mut row| {
                                 row.set_selected(selected);
                                 row.col(|ui| {
-                                    let (rect, _) =
+                                    let (rect, dot_response) =
                                         ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+                                    dot_response.on_hover_cursor(CursorIcon::PointingHand);
                                     let color = if device.current.msi {
                                         palette.success
                                     } else if device.info.supported_modes & 0b110 != 0 {
@@ -191,7 +192,8 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                             .truncate()
                                             .sense(Sense::click()),
                                         )
-                                        .on_hover_text(&device.info.instance_id);
+                                        .on_hover_text(&device.info.instance_id)
+                                        .on_hover_cursor(CursorIcon::PointingHand);
                                     if response.double_clicked() {
                                         copy_path = Some(device.info.registry_path.clone());
                                     }
@@ -214,7 +216,8 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                             .size(11.5)
                                             .color(color),
                                     )
-                                    .on_hover_text(&device.info.irq_text);
+                                    .on_hover_text(&device.info.irq_text)
+                                    .on_hover_cursor(CursorIcon::PointingHand);
                                 });
 
                                 row.col(|ui| {
@@ -242,7 +245,8 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                     ui.label(RichText::new(modes).size(11.5).color(color))
                                         .on_hover_text(
                                             "Interrupt modes reported as supported by the hardware.",
-                                        );
+                                        )
+                                        .on_hover_cursor(CursorIcon::PointingHand);
                                 });
 
                                 row.col(|ui| {
@@ -336,7 +340,8 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                         .monospace()
                                         .size(11.5)
                                         .color(palette.muted),
-                                    );
+                                    )
+                                    .on_hover_cursor(CursorIcon::PointingHand);
                                 });
 
                                 if row.response().clicked() {
@@ -390,4 +395,5 @@ fn header_button(
     if response.clicked() {
         *clicked = Some(column);
     }
+    response.on_hover_cursor(CursorIcon::PointingHand);
 }
