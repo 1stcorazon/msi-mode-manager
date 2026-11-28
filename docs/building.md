@@ -68,7 +68,7 @@ target\release\msi-mode-manager.exe
 
 ## Packaging a release
 
-The GitHub Actions release workflow does this automatically, but the manual equivalent is:
+The GitHub Actions release workflow does this automatically when a `v*` tag is pushed. It checks out the tagged source, builds and tests it, verifies the static CRT and DLL-load hardening, packages the ZIP, attests provenance, and publishes the release with the short-lived `GITHUB_TOKEN` via `gh`. The manual equivalent is:
 
 ```powershell
 $version = "1.0.0"
@@ -128,4 +128,4 @@ If code signing becomes available (for example through an open-source signing pr
 - [ ] Apply/backup/restore tested on a non-critical device
 - [ ] No files created on launch/exit
 - [ ] ZIP contains README, LICENSE, notices, security/contributing files, and docs
-- [ ] SHA-256 and provenance attestation published
+- [ ] SHA-256 and provenance attestation published by the GitHub Actions bot

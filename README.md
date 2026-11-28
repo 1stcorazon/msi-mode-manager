@@ -91,7 +91,7 @@ Windows 7/8/8.1, ARM64, and 32-bit builds are not currently provided.
 
 ## Verify a release
 
-Every release includes SHA-256 checksums and a GitHub build-provenance attestation. Verify the ZIP before running it:
+Release artifacts are built and published by GitHub Actions from the tagged source; no maintainer machine uploads them. Every release includes SHA-256 checksums and a GitHub build-provenance attestation. Verify the ZIP before running it:
 
 ```powershell
 Get-FileHash .\msi-mode-manager-v1.0.0-windows-x64.zip -Algorithm SHA256

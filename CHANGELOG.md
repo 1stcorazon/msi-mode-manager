@@ -25,6 +25,8 @@ release-hardening changes below.
 
 ### Security
 
+- Release workflow actions are pinned to commit SHAs, permissions are read-only by default, and the release job alone receives `contents: write`.
+- Releases are built and published by `github-actions[bot]` with the short-lived `GITHUB_TOKEN` and the preinstalled `gh` CLI; the tag, repository, and ZIP checksum are validated before upload.
 - Backup JSON is capped in size, schema-checked, PCI-ID-checked, path-checked, and value-validated before restore.
 - Restore uses a single in-memory bundle reviewed by the user, creates a pre-restore backup, and refuses unsaved changes.
 - Apply/reset preflight live registry values; writes are read back and verified; backup files are written atomically and verified before use.

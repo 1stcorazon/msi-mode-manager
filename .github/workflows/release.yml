@@ -1,61 +1,84 @@
-name: Release
+name: Build and publish release
 
+# Triggered by pushing a version tag (for example v1.0.0). The manual trigger
+# is useful for rebuilding an existing tag without moving it.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and publish (for example v1.0.0)"
+        required: true
+        type: string
 
+# Read-only by default. Only the release job gets write access, and only for
+# the repository contents it needs to publish the release.
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   policy:
     name: Dependency policy
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Check out the tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Cargo Deny
-        uses: EmbarkStudios/cargo-deny-action@v2
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check
           arguments: --all-features
 
   release:
-    name: Build portable release
+    name: Build and publish
     needs: policy
     runs-on: windows-latest
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write
       attestations: write
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # Pinned to a commit, not a moving tag. Dependabot keeps it updated.
+      - name: Check out the tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: x86_64-pc-windows-msvc
           components: rustfmt, clippy
 
       - name: Cache Rust
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Verify tag matches Cargo.toml
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
-          $match = Select-String -Path Cargo.toml -Pattern '^version = "([0-9]+\.[0-9]+\.[0-9]+)"' | Select-Object -First 1
+          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$') {
+            throw "Unexpected tag name: $tag"
+          }
+          $match = Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1
           if (-not $match) { throw "Could not read the workspace version from Cargo.toml" }
           $version = $match.Matches.Groups[1].Value
           if ($tag -ne "v$version") {
@@ -92,37 +115,44 @@ jobs:
       - name: Package portable ZIP
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
           $version = $tag.TrimStart("v")
           $name = "msi-mode-manager-v$version-windows-x64"
-          New-Item -ItemType Directory -Force -Path $name | Out-Null
-          Copy-Item "target/release/msi-mode-manager.exe" "$name/"
-          Copy-Item "README.md" "$name/README.txt"
-          Copy-Item "LICENSE" "$name/"
-          Copy-Item "THIRD_PARTY_NOTICES.md" "$name/"
-          Copy-Item "SECURITY.md" "$name/"
-          Copy-Item "CONTRIBUTING.md" "$name/"
-          Copy-Item "CODE_OF_CONDUCT.md" "$name/"
-          Copy-Item "docs" "$name/docs" -Recurse
-          Compress-Archive -Path "$name/*" -DestinationPath "$name.zip" -Force
-          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          $stage = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/release/msi-mode-manager.exe" "$stage/"
+          Copy-Item "README.md" "$stage/README.txt"
+          Copy-Item "LICENSE" "$stage/"
+          Copy-Item "THIRD_PARTY_NOTICES.md" "$stage/"
+          Copy-Item "SECURITY.md" "$stage/"
+          Copy-Item "CONTRIBUTING.md" "$stage/"
+          Copy-Item "CODE_OF_CONDUCT.md" "$stage/"
+          Copy-Item "docs" "$stage/docs" -Recurse
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/$name.zip" -Force
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           $checksum = "$hash  $name.zip`n"
           [System.IO.File]::WriteAllText(
-            (Join-Path (Get-Location) "$name.zip.sha256"),
+            (Join-Path (Get-Location) "dist/$name.zip.sha256"),
             $checksum,
             [System.Text.UTF8Encoding]::new($false)
           )
-          Get-Item "$name.zip" | Select-Object Name, Length
+          Get-Item "dist/$name.zip" | Select-Object Name, Length
 
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
         with:
-          subject-path: "msi-mode-manager-*.zip"
+          subject-path: "dist/msi-mode-manager-*.zip"
 
-      - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            msi-mode-manager-*.zip
-            msi-mode-manager-*.zip.sha256
-          generate_release_notes: true
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          $name = "msi-mode-manager-v$version-windows-x64"
+          ./.github/scripts/publish-release.ps1 `
+            -Tag $tag `
+            -Repo "${{ github.repository }}" `
+            -Zip "dist/$name.zip" `
+            -Sum "dist/$name.zip.sha256"

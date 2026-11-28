@@ -10,6 +10,8 @@ updates:
         patterns:
           - "*"
 
+  # Actions are pinned to commit SHAs. Dependabot proposes updates with the
+  # new SHA and version comment; nothing is merged automatically.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
