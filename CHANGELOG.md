@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The NVMe priority is no longer labeled recommended in either direction; documentation explains the conflicting evidence.
 - The details card is labeled **Guidance** and shows **Matches** instead of implying an applied recommendation.
 - Disabled buttons now use neutral theme-aware colors instead of a faded accent fill, fixing the light-theme Apply button.
+- Toolbar and status icons now use the native Segoe Fluent Icons font instead of custom-painted glyphs.
+- Notifications can be dismissed with a close button, and the status dot is vertically centered with the text.
+- Backup timestamps use the current Windows regional date and time format.
+- The priority dropdown is custom-drawn so its popup has full rounded corners and enough width for `High (Suggested)`.
 
 ## [0.1.2] - 2026-11-28
 

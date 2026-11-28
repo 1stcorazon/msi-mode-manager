@@ -15,6 +15,13 @@ One executable. No installer. No services. No telemetry. No network access.
 
 ![MSI Mode Manager in dark mode](docs/images/main-dark.png)
 
+<details>
+<summary>Light theme</summary>
+
+![MSI Mode Manager in light mode](docs/images/main-light.png)
+
+</details>
+
 ## Why this exists
 
 The original MSI Utility v3 is a small closed-source WinForms tool. This project is an independent Rust rewrite with the same core purpose, plus:
@@ -40,10 +47,10 @@ The original application is not included and its code or assets are not used her
 - Shows advisory per-device guidance with `(Recommended)` and `(Suggested)` labels
 - Presents PNP and PCI properties in a dedicated details pane
 - Confirmation dialog with a per-device change summary and risk warnings
-- Timestamped JSON backup plus a `.reg` undo file before writes
+- Timestamped JSON backup (shown in your Windows regional format) plus a `.reg` undo file before writes
 - Restore a previous backup or reset a device to the Windows default
 - Search, filtering, sorting, and a modified-only view
-- Dark-first Fluent UI with animated buttons, a light-theme toggle, high-DPI awareness, and keyboard shortcuts
+- Dark-first Fluent UI with animated buttons, a light-theme toggle, native Segoe Fluent Icons, high-DPI awareness, and keyboard shortcuts
 - Read-only mode when not elevated; explicit “Restart as administrator”
 
 ## Portable by design

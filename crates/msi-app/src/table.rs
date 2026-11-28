@@ -57,7 +57,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                 .column(Column::exact(78.0))
                 .column(Column::exact(44.0))
                 .column(Column::exact(122.0))
-                .column(Column::exact(98.0))
+                .column(Column::exact(112.0))
                 .column(Column::exact(64.0))
                 .column(Column::exact(48.0))
                 .min_scrolled_height(0.0);
@@ -283,40 +283,23 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                 });
 
                                 row.col(|ui| {
-                                    let mut priority = device.current.priority;
                                     let suggested_priority =
                                         device.recommendation().priority.suggested_value();
-                                    let mut priority_clicked = false;
-                                    ui.add_enabled_ui(admin, |ui| {
-                                        let combo = egui::ComboBox::from_id_salt((
-                                            "priority",
-                                            &device.info.instance_id,
-                                        ))
-                                        .selected_text(
-                                            RichText::new(props::priority_name(priority))
-                                                .size(12.0),
-                                        )
-                                        .width(102.0)
-                                        .show_ui(ui, |ui| {
-                                            for value in 0..=3 {
-                                                let label =
-                                                    if Some(value) == suggested_priority {
-                                                        format!(
-                                                            "{} (Suggested)",
-                                                            props::priority_name(value)
-                                                        )
-                                                    } else {
-                                                        props::priority_name(value).to_string()
-                                                    };
-                                                ui.selectable_value(&mut priority, value, label);
-                                            }
-                                        });
-                                        if combo.response.clicked() {
-                                            priority_clicked = true;
-                                        }
-                                    });
+                                    let id = ui.make_persistent_id((
+                                        "priority",
+                                        &device.info.instance_id,
+                                    ));
+                                    let mut priority = device.current.priority;
+                                    let response = widgets::priority_picker(
+                                        ui,
+                                        id,
+                                        &mut priority,
+                                        suggested_priority,
+                                        palette,
+                                        admin,
+                                    );
                                     device.current.priority = priority;
-                                    if priority_clicked {
+                                    if response.clicked() {
                                         new_selected = Some(device_id.clone());
                                     }
                                 });

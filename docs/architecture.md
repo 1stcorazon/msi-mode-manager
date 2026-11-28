@@ -67,11 +67,11 @@ The core validates values, verifies the device still matches the snapshot, creat
 |---|---|
 | `main.rs` | Window creation, app user model ID, icon, eframe entry point |
 | `app.rs` | Application state, scanning thread, toolbar, status bar, shortcuts, apply/restore orchestration |
-| `theme.rs` | Fluent-inspired dark/light palette, Segoe UI font loading, DWM title-bar/corner effects |
-| `table.rs` | Fixed-column device table, full-row selection, sorting, inline MSI/priority/limit editors, suggested priority labels |
+| `theme.rs` | Fluent-inspired dark/light palette, Segoe UI and Segoe Fluent Icons font loading, DWM title-bar/corner effects |
+| `table.rs` | Fixed-column device table, full-row selection, sorting, inline MSI/priority/limit editors, custom priority picker |
 | `details.rs` | Overview / PNP / PCI tabs, copy actions, reset button |
 | `dialogs.rs` | Apply confirmation, backups, restore, reset, discard-refresh, about, errors |
-| `widgets.rs` | Reusable Fluent-style buttons, pills, key/value rows, risk marker |
+| `widgets.rs` | Reusable Fluent-style buttons, native icon helpers, custom priority picker, pills, key/value rows, risk marker |
 
 Device scanning runs on a worker thread so the UI stays responsive. No background thread or process remains when the window closes.
 

@@ -165,7 +165,7 @@ fn backups_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
                                 ui.horizontal(|ui| {
                                     ui.vertical(|ui| {
                                         ui.label(
-                                            RichText::new(&backup.created_at)
+                                            RichText::new(&backup.created_at_display)
                                                 .strong()
                                                 .color(palette.text),
                                         );
@@ -309,7 +309,7 @@ fn restore_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette, path:
         ui.label(
             RichText::new(format!(
                 "{} · {} device{} · app {}",
-                bundle.created_at,
+                msi_core::platform::format_local_datetime(&bundle.created_at),
                 bundle.changes.len(),
                 if bundle.changes.len() == 1 { "" } else { "s" },
                 bundle.app_version

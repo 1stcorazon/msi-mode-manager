@@ -110,6 +110,26 @@ pub fn install_fonts(ctx: &egui::Context) {
             .insert("consolas".to_owned(), Arc::new(FontData::from_owned(bytes)));
     }
 
+    let icon_path = if std::path::Path::new(r"C:\Windows\Fonts\SegoeIcons.ttf").exists() {
+        Some(r"C:\Windows\Fonts\SegoeIcons.ttf")
+    } else if std::path::Path::new(r"C:\Windows\Fonts\segmdl2.ttf").exists() {
+        Some(r"C:\Windows\Fonts\segmdl2.ttf")
+    } else {
+        None
+    };
+    if let Some(path) = icon_path
+        && let Ok(bytes) = std::fs::read(path)
+    {
+        fonts
+            .font_data
+            .insert("icons".to_owned(), Arc::new(FontData::from_owned(bytes)));
+        fonts
+            .families
+            .entry(FontFamily::Name("icons".into()))
+            .or_default()
+            .insert(0, "icons".to_owned());
+    }
+
     if loaded {
         fonts
             .families

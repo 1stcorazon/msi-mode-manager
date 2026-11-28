@@ -140,6 +140,10 @@ impl MsiApp {
         let theme = debug_theme(Theme::detect());
         theme::apply(&cc.egui_ctx, theme);
 
+        let admin = msi_core::platform::is_elevated();
+        #[cfg(debug_assertions)]
+        let admin = admin || std::env::var_os("MSI_MODE_MANAGER_ADMIN_PREVIEW").is_some();
+
         let mut app = Self {
             devices: Vec::new(),
             selected: None,
@@ -149,7 +153,7 @@ impl MsiApp {
             details_tab: DetailsTab::default(),
             limit_buffers: HashMap::new(),
             invalid_limits: HashSet::new(),
-            admin: msi_core::platform::is_elevated(),
+            admin,
             loading: false,
             error: None,
             warnings: Vec::new(),
@@ -185,6 +189,14 @@ impl MsiApp {
                 "pci" => DetailsTab::Pci,
                 _ => DetailsTab::Overview,
             };
+        }
+
+        #[cfg(debug_assertions)]
+        if std::env::var_os("MSI_MODE_MANAGER_TOAST").is_some() {
+            app.set_toast(
+                "Example notification. You can dismiss this with the X.",
+                ToastKind::Info,
+            );
         }
 
         app
@@ -685,7 +697,7 @@ impl MsiApp {
                         }
                         if widgets::secondary_icon_button(
                             ui,
-                            widgets::Icon::Archive,
+                            widgets::Icon::Folder,
                             "Backups",
                             palette,
                         )
@@ -998,7 +1010,7 @@ impl MsiApp {
     }
 
     fn render_toast(&mut self, ctx: &egui::Context, palette: Palette) {
-        let Some(toast) = &self.toast else {
+        let Some(toast) = self.toast.clone() else {
             return;
         };
         if toast.created.elapsed() > Duration::from_secs(5) {
@@ -1011,7 +1023,8 @@ impl MsiApp {
             ToastKind::Error => palette.danger,
             ToastKind::Info => palette.accent,
         };
-        let text = toast.text.clone();
+        let mut dismiss = false;
+
         egui::Area::new(egui::Id::unique("toast"))
             .anchor(egui::Align2::RIGHT_BOTTOM, Vec2::new(-18.0, -46.0))
             .order(egui::Order::Foreground)
@@ -1028,18 +1041,61 @@ impl MsiApp {
                     })
                     .inner_margin(Margin::symmetric(14, 10))
                     .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.painter().circle_filled(
-                                ui.cursor().min + Vec2::new(4.0, 10.0),
-                                4.0,
-                                color,
-                            );
-                            ui.add_space(12.0);
-                            ui.label(RichText::new(text).color(palette.text));
-                        });
+                        ui.set_max_width(440.0);
+                        let font = egui::TextStyle::Body.resolve(ui.style());
+                        let galley =
+                            ui.painter()
+                                .layout(toast.text.clone(), font, palette.text, 360.0);
+                        let row_height = galley.size().y.max(24.0);
+                        let content_width = 16.0 + galley.size().x + 8.0 + 24.0;
+                        let (rect, _) = ui.allocate_exact_size(
+                            Vec2::new(content_width, row_height),
+                            egui::Sense::hover(),
+                        );
+
+                        let painter = ui.painter();
+                        let center_y = rect.center().y;
+                        painter.circle_filled(egui::pos2(rect.left() + 8.0, center_y), 4.0, color);
+                        painter.galley(
+                            egui::pos2(rect.left() + 16.0, center_y - galley.size().y / 2.0),
+                            galley,
+                            palette.text,
+                        );
+
+                        let close_rect = egui::Rect::from_center_size(
+                            egui::pos2(rect.right() - 12.0, center_y),
+                            Vec2::splat(24.0),
+                        );
+                        let close = ui.interact(
+                            close_rect,
+                            ui.scope_id().with("toast-close"),
+                            egui::Sense::click(),
+                        );
+                        if close.hovered() {
+                            painter.circle_filled(close_rect.center(), 11.0, palette.hover);
+                        }
+                        painter.text(
+                            close_rect.center(),
+                            egui::Align2::CENTER_CENTER,
+                            widgets::Icon::Close.glyph(),
+                            widgets::icon_font(12.0),
+                            if close.hovered() {
+                                palette.text
+                            } else {
+                                palette.muted
+                            },
+                        );
+                        if close.on_hover_text("Dismiss").clicked() {
+                            dismiss = true;
+                        }
                     });
             });
-        ctx.request_repaint_after(Duration::from_millis(250));
+
+        if dismiss {
+            self.toast = None;
+        } else {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
     }
 }
 

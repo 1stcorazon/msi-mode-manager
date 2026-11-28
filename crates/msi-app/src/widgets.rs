@@ -1,7 +1,8 @@
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Frame, Margin, Pos2, Response,
-    RichText, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
+    self, Align2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Frame, Margin, Pos2,
+    Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
+use msi_core::props;
 
 use crate::theme::Palette;
 
@@ -20,9 +21,165 @@ pub enum Icon {
     Shield,
     Lock,
     Refresh,
-    Archive,
+    Folder,
     Info,
     Check,
+    Close,
+    ChevronDown,
+}
+
+impl Icon {
+    pub fn glyph(self) -> &'static str {
+        match self {
+            // Segoe Fluent Icons / Segoe MDL2 Assets codepoints.
+            Self::Sun => "\u{E706}",
+            Self::Moon => "\u{E708}",
+            Self::Shield => "\u{EA18}",
+            Self::Lock => "\u{E72E}",
+            Self::Refresh => "\u{E72C}",
+            Self::Folder => "\u{E8B7}",
+            Self::Info => "\u{E946}",
+            Self::Check => "\u{E73E}",
+            Self::Close => "\u{E711}",
+            Self::ChevronDown => "\u{E70D}",
+        }
+    }
+}
+
+pub fn icon_font(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("icons".into()))
+}
+
+/// Compact priority dropdown used inside the device table.
+///
+/// This is intentionally custom instead of `egui::ComboBox`: the default
+/// combo popup takes its width from the button, which clipped the
+/// `High (Suggested)` label and its right-hand rounded corners.
+pub fn priority_picker(
+    ui: &mut Ui,
+    id: egui::Id,
+    value: &mut u32,
+    suggested: Option<u32>,
+    palette: Palette,
+    enabled: bool,
+) -> Response {
+    let (rect, mut response) = ui.allocate_exact_size(
+        Vec2::new(100.0, 28.0),
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    if enabled {
+        response = response.on_hover_cursor(CursorIcon::PointingHand);
+    }
+
+    let popup_id = id.with("popup");
+    let open = enabled && egui::Popup::is_id_open(ui.ctx(), popup_id);
+    let hover = if enabled {
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.12)
+    } else {
+        0.0
+    };
+    let fill = if !enabled {
+        palette.surface_alt
+    } else if open {
+        palette.hover
+    } else {
+        palette.surface_alt.lerp_to_gamma(palette.hover, hover)
+    };
+    let border = if open { palette.accent } else { palette.border };
+    let text_color = if enabled {
+        palette.text
+    } else {
+        palette.disabled_text
+    };
+
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        CornerRadius::same(6),
+        fill,
+        Stroke::new(1.0, border),
+        StrokeKind::Inside,
+    );
+    painter.text(
+        Pos2::new(rect.left() + 10.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        props::priority_name(*value),
+        FontId::proportional(12.0),
+        text_color,
+    );
+    painter.text(
+        Pos2::new(rect.right() - 12.0, rect.center().y),
+        Align2::CENTER_CENTER,
+        Icon::ChevronDown.glyph(),
+        icon_font(10.0),
+        if enabled {
+            palette.muted
+        } else {
+            palette.disabled_text
+        },
+    );
+
+    if enabled {
+        let mut chosen = None;
+        egui::Popup::menu(&response)
+            .id(popup_id)
+            .width(168.0)
+            .show(|ui| {
+                ui.set_min_width(168.0);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                for candidate in 0..=3 {
+                    let label = if Some(candidate) == suggested {
+                        format!("{} (Suggested)", props::priority_name(candidate))
+                    } else {
+                        props::priority_name(candidate).to_string()
+                    };
+                    let selected = candidate == *value;
+                    let (row_rect, row) = ui
+                        .allocate_exact_size(Vec2::new(ui.available_width(), 26.0), Sense::click());
+                    let row = row.on_hover_cursor(CursorIcon::PointingHand);
+                    if selected {
+                        ui.painter().rect_filled(
+                            row_rect,
+                            CornerRadius::same(4),
+                            palette.accent.gamma_multiply(0.16),
+                        );
+                    } else if row.hovered() {
+                        ui.painter()
+                            .rect_filled(row_rect, CornerRadius::same(4), palette.hover);
+                    }
+                    if selected {
+                        ui.painter().text(
+                            Pos2::new(row_rect.left() + 13.0, row_rect.center().y),
+                            Align2::CENTER_CENTER,
+                            Icon::Check.glyph(),
+                            icon_font(11.0),
+                            palette.accent,
+                        );
+                    }
+                    ui.painter().text(
+                        Pos2::new(row_rect.left() + 26.0, row_rect.center().y),
+                        Align2::LEFT_CENTER,
+                        label,
+                        FontId::proportional(12.5),
+                        palette.text,
+                    );
+                    if row.clicked() {
+                        chosen = Some(candidate);
+                    }
+                }
+            });
+        if let Some(candidate) = chosen {
+            *value = candidate;
+            egui::Popup::close_id(ui.ctx(), popup_id);
+        }
+    }
+
+    response
 }
 
 pub fn primary_button(ui: &mut Ui, text: &str, palette: Palette, enabled: bool) -> Response {
@@ -362,146 +519,13 @@ pub fn status_badge(
 }
 
 pub fn paint_icon(painter: &egui::Painter, center: Pos2, size: f32, color: Color32, icon: Icon) {
-    let stroke = Stroke::new(1.6, color);
-    let thin = Stroke::new(1.3, color);
-
-    match icon {
-        Icon::Sun => {
-            let radius = size * 0.20;
-            painter.circle_filled(center, radius, color);
-            for index in 0..8 {
-                let angle = index as f32 * std::f32::consts::TAU / 8.0;
-                let direction = Vec2::new(angle.cos(), angle.sin());
-                painter.line_segment(
-                    [
-                        center + direction * (size * 0.30),
-                        center + direction * (size * 0.46),
-                    ],
-                    thin,
-                );
-            }
-        }
-        Icon::Moon => {
-            let radius = size * 0.40;
-            painter.circle_stroke(center, radius, stroke);
-            let mut points = Vec::with_capacity(15);
-            for index in 0..=12 {
-                let angle =
-                    -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * index as f32 / 12.0;
-                points.push(center + Vec2::new(angle.cos(), angle.sin()) * radius);
-            }
-            points.push(center);
-            painter.add(Shape::convex_polygon(points, color, Stroke::NONE));
-        }
-        Icon::Shield => {
-            let w = size * 0.34;
-            let h = size * 0.45;
-            let points = vec![
-                center + Vec2::new(-w, -h),
-                center + Vec2::new(w, -h),
-                center + Vec2::new(w, h * 0.15),
-                center + Vec2::new(0.0, h),
-                center + Vec2::new(-w, h * 0.15),
-            ];
-            painter.add(Shape::convex_polygon(points, Color32::TRANSPARENT, stroke));
-            painter.line_segment(
-                [
-                    center + Vec2::new(-w * 0.42, 0.0),
-                    center + Vec2::new(-w * 0.05, h * 0.35),
-                ],
-                thin,
-            );
-            painter.line_segment(
-                [
-                    center + Vec2::new(-w * 0.05, h * 0.35),
-                    center + Vec2::new(w * 0.50, -h * 0.30),
-                ],
-                thin,
-            );
-        }
-        Icon::Lock => {
-            let body = egui::Rect::from_center_size(
-                center + Vec2::new(0.0, size * 0.16),
-                Vec2::new(size * 0.60, size * 0.44),
-            );
-            painter.rect_filled(body, 1.5, color);
-            let shackle_center = center + Vec2::new(0.0, -size * 0.10);
-            let radius = size * 0.22;
-            let mut points = Vec::with_capacity(13);
-            for index in 0..=12 {
-                let angle = std::f32::consts::PI + std::f32::consts::PI * index as f32 / 12.0;
-                points.push(shackle_center + Vec2::new(angle.cos(), angle.sin()) * radius);
-            }
-            painter.add(Shape::line(points, thin));
-        }
-        Icon::Refresh => {
-            let radius = size * 0.38;
-            let start = -0.8;
-            let end = 4.2;
-            let mut points = Vec::with_capacity(19);
-            for index in 0..=18 {
-                let angle = start + (end - start) * index as f32 / 18.0;
-                points.push(center + Vec2::new(angle.cos(), angle.sin()) * radius);
-            }
-            painter.add(Shape::line(points, stroke));
-            let end_point = center + Vec2::new(end.cos(), end.sin()) * radius;
-            let tangent = Vec2::new(-end.sin(), end.cos());
-            let normal = Vec2::new(-tangent.y, tangent.x);
-            painter.add(Shape::convex_polygon(
-                vec![
-                    end_point + tangent * 2.2,
-                    end_point - tangent * 2.2 + normal * 2.8,
-                    end_point - tangent * 2.2 - normal * 2.8,
-                ],
-                color,
-                Stroke::NONE,
-            ));
-        }
-        Icon::Archive => {
-            let rect = egui::Rect::from_center_size(center, Vec2::new(size * 0.76, size * 0.64));
-            painter.rect_stroke(rect, CornerRadius::same(2), thin, StrokeKind::Inside);
-            let lid_y = rect.top() + rect.height() * 0.30;
-            painter.line_segment(
-                [
-                    Pos2::new(rect.left(), lid_y),
-                    Pos2::new(rect.right(), lid_y),
-                ],
-                thin,
-            );
-            let handle = egui::Rect::from_center_size(
-                Pos2::new(center.x, rect.top() + rect.height() * 0.15),
-                Vec2::new(size * 0.22, size * 0.10),
-            );
-            painter.rect_stroke(handle, CornerRadius::same(1), thin, StrokeKind::Inside);
-        }
-        Icon::Info => {
-            painter.circle_stroke(center, size * 0.40, stroke);
-            painter.circle_filled(center + Vec2::new(0.0, -size * 0.18), 1.3, color);
-            painter.line_segment(
-                [
-                    center + Vec2::new(0.0, -size * 0.04),
-                    center + Vec2::new(0.0, size * 0.22),
-                ],
-                thin,
-            );
-        }
-        Icon::Check => {
-            painter.line_segment(
-                [
-                    center + Vec2::new(-size * 0.32, 0.0),
-                    center + Vec2::new(-size * 0.08, size * 0.23),
-                ],
-                stroke,
-            );
-            painter.line_segment(
-                [
-                    center + Vec2::new(-size * 0.08, size * 0.23),
-                    center + Vec2::new(size * 0.36, -size * 0.24),
-                ],
-                stroke,
-            );
-        }
-    }
+    painter.text(
+        center,
+        Align2::CENTER_CENTER,
+        icon.glyph(),
+        icon_font(size),
+        color,
+    );
 }
 
 pub fn risk_marker(ui: &mut Ui, color: Color32) -> Response {
@@ -632,4 +656,182 @@ fn with_alpha(color: Color32, alpha: f32) -> Color32 {
         color.b(),
         (alpha.clamp(0.0, 1.0) * 255.0) as u8,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use eframe::egui::{self, Event, Id, Modifiers, PointerButton, Pos2, RawInput, Rect, Vec2};
+
+    use super::*;
+    use crate::theme::Theme;
+
+    #[test]
+    fn priority_popup_opens_on_click() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let palette = Theme {
+            dark: true,
+            accent: Color32::from_rgb(0x4c, 0xc2, 0xff),
+        }
+        .palette();
+
+        let mut value = 3;
+        let mut button_rect = Rect::NOTHING;
+        let mut popup_id = Id::NULL;
+        let mut raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 300.0))),
+            time: Some(0.0),
+            ..Default::default()
+        };
+
+        fn draw(
+            ctx: &egui::Context,
+            raw: RawInput,
+            value: &mut u32,
+            button_rect: &mut Rect,
+            popup_id: &mut Id,
+            palette: Palette,
+        ) {
+            let mut output = ctx.run_ui(raw, |ui| {
+                let id = ui.make_persistent_id("priority-test");
+                *popup_id = id.with("popup");
+                let response = priority_picker(ui, id, value, Some(3), palette, true);
+                *button_rect = response.rect;
+            });
+            output.textures_delta.clear();
+        }
+
+        draw(
+            &ctx,
+            raw.clone(),
+            &mut value,
+            &mut button_rect,
+            &mut popup_id,
+            palette,
+        );
+
+        let pos = button_rect.center();
+        raw.time = Some(0.1);
+        raw.events = vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+        ];
+        draw(
+            &ctx,
+            raw.clone(),
+            &mut value,
+            &mut button_rect,
+            &mut popup_id,
+            palette,
+        );
+
+        raw.time = Some(0.2);
+        raw.events = vec![Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }];
+        draw(
+            &ctx,
+            raw.clone(),
+            &mut value,
+            &mut button_rect,
+            &mut popup_id,
+            palette,
+        );
+
+        raw.time = Some(0.3);
+        raw.events.clear();
+        draw(
+            &ctx,
+            raw.clone(),
+            &mut value,
+            &mut button_rect,
+            &mut popup_id,
+            palette,
+        );
+
+        raw.time = Some(0.4);
+        draw(
+            &ctx,
+            raw.clone(),
+            &mut value,
+            &mut button_rect,
+            &mut popup_id,
+            palette,
+        );
+
+        assert!(
+            egui::Popup::is_id_open(&ctx, popup_id),
+            "clicking the picker should open its popup"
+        );
+        let popup_rect = ctx
+            .read_response(popup_id)
+            .expect("popup area should exist")
+            .rect;
+        assert!(popup_rect.top() >= button_rect.bottom());
+
+        // Pick "Low" (the second row), which is 28 px below the first.
+        let item_pos = Pos2::new(
+            popup_rect.left() + 50.0,
+            popup_rect.top() + 6.0 + 26.0 + 2.0 + 13.0,
+        );
+        raw.time = Some(0.5);
+        raw.events = vec![
+            Event::PointerMoved(item_pos),
+            Event::PointerButton {
+                pos: item_pos,
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+        ];
+        draw(
+            &ctx,
+            raw.clone(),
+            &mut value,
+            &mut button_rect,
+            &mut popup_id,
+            palette,
+        );
+
+        raw.time = Some(0.6);
+        raw.events = vec![Event::PointerButton {
+            pos: item_pos,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }];
+        draw(
+            &ctx,
+            raw.clone(),
+            &mut value,
+            &mut button_rect,
+            &mut popup_id,
+            palette,
+        );
+
+        raw.time = Some(0.7);
+        raw.events.clear();
+        draw(
+            &ctx,
+            raw,
+            &mut value,
+            &mut button_rect,
+            &mut popup_id,
+            palette,
+        );
+
+        assert_eq!(value, 1, "selecting Low should update the value");
+        assert!(
+            !egui::Popup::is_id_open(&ctx, popup_id),
+            "selecting a priority should close the popup"
+        );
+    }
 }

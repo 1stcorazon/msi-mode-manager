@@ -40,7 +40,10 @@ pub struct BackupPaths {
 #[derive(Clone, Debug)]
 pub struct BackupInfo {
     pub directory: PathBuf,
+    /// Sortable ISO-like timestamp used for ordering.
     pub created_at: String,
+    /// Timestamp formatted with the current Windows regional settings.
+    pub created_at_display: String,
     pub device_count: usize,
     pub app_version: String,
 }
@@ -118,6 +121,7 @@ pub fn list_backups(app_dir: &Path) -> Vec<BackupInfo> {
         };
         backups.push(BackupInfo {
             directory: path,
+            created_at_display: crate::platform::format_local_datetime(&bundle.created_at),
             created_at: bundle.created_at,
             device_count: bundle.changes.len(),
             app_version: bundle.app_version,

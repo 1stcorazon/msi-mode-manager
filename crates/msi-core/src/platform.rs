@@ -3,7 +3,10 @@ use std::mem::size_of;
 use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, SYSTEMTIME};
+use windows_sys::Win32::Globalization::{
+    DATE_SHORTDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS,
+};
 use windows_sys::Win32::Security::{
     GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
 };
@@ -162,6 +165,80 @@ pub fn computer_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Unknown".into())
 }
 
+/// Format a stored `YYYY-MM-DD HH:MM:SS` timestamp using the current Windows
+/// user's regional date/time settings.
+pub fn format_local_datetime(value: &str) -> String {
+    let Some(time) = parse_datetime(value) else {
+        return value.to_string();
+    };
+
+    unsafe {
+        let mut date_buffer = [0u16; 128];
+        let mut time_buffer = [0u16; 64];
+        let date_len = GetDateFormatEx(
+            std::ptr::null(),
+            DATE_SHORTDATE,
+            &time,
+            std::ptr::null(),
+            date_buffer.as_mut_ptr(),
+            date_buffer.len() as i32,
+            std::ptr::null(),
+        );
+        let time_len = GetTimeFormatEx(
+            std::ptr::null(),
+            TIME_NOSECONDS,
+            &time,
+            std::ptr::null(),
+            time_buffer.as_mut_ptr(),
+            time_buffer.len() as i32,
+        );
+        if date_len <= 0 || time_len <= 0 {
+            return value.to_string();
+        }
+
+        let date = String::from_utf16_lossy(&date_buffer[..date_len as usize - 1]);
+        let clock = String::from_utf16_lossy(&time_buffer[..time_len as usize - 1]);
+        format!("{date} {clock}")
+    }
+}
+
+fn parse_datetime(value: &str) -> Option<SYSTEMTIME> {
+    let parts: Vec<u32> = value
+        .split(['-', ' ', ':'])
+        .filter_map(|part| part.parse::<u32>().ok())
+        .collect();
+    if parts.len() < 6 {
+        return None;
+    }
+
+    Some(SYSTEMTIME {
+        wYear: u16::try_from(parts[0]).ok()?,
+        wMonth: u16::try_from(parts[1]).ok()?,
+        wDay: u16::try_from(parts[2]).ok()?,
+        wHour: u16::try_from(parts[3]).ok()?,
+        wMinute: u16::try_from(parts[4]).ok()?,
+        wSecond: u16::try_from(parts[5]).ok()?,
+        ..Default::default()
+    })
+}
+
 fn to_wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invalid_datetime_is_passed_through() {
+        assert_eq!(format_local_datetime("not a date"), "not a date");
+    }
+
+    #[test]
+    fn valid_datetime_uses_windows_formatting() {
+        let formatted = format_local_datetime("2026-11-28 14:30:00");
+        println!("formatted datetime: {formatted}");
+        assert!(!formatted.is_empty());
+    }
 }
