@@ -44,7 +44,7 @@ The original application is not included and its code or assets are not used her
 - Enables or disables `MSISupported`
 - Sets `MessageNumberLimit` (1–2048, or driver default)
 - Sets `DevicePriority` (Undefined, Low, Normal, High)
-- Shows advisory per-device guidance with `(Recommended)` and `(Suggested)` labels
+- Shows raw MSI, priority, and limit values with factual risk labels — no automatic recommendations
 - Presents PNP and PCI properties in a dedicated details pane
 - Confirmation dialog with a per-device change summary and risk warnings
 - Timestamped JSON backup (shown in your Windows regional format) plus a `.reg` undo file before writes
@@ -94,13 +94,13 @@ Windows 7/8/8.1, ARM64, and 32-bit builds are not currently provided.
 Every release includes SHA-256 checksums and a GitHub build-provenance attestation. Verify the ZIP before running it:
 
 ```powershell
-Get-FileHash .\msi-mode-manager-v0.1.5-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\msi-mode-manager-v0.2.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Or verify the build attestation:
 
 ```powershell
-gh attestation verify .\msi-mode-manager-v0.1.5-windows-x64.zip --repo 1stcorazon/msi-mode-manager
+gh attestation verify .\msi-mode-manager-v0.2.0-windows-x64.zip --repo 1stcorazon/msi-mode-manager
 ```
 
 The executable is currently unsigned, so Windows SmartScreen may show a warning. If you prefer, build it yourself from source using the instructions below.
@@ -134,9 +134,8 @@ The release profile uses LTO, size optimization, symbol stripping, and a statica
 
 ## Documentation
 
-- [How it works](docs/how-it-works.md) — MSI vs line-based interrupts, registry keys, reboot behavior
-- [Recommendations](docs/recommendations.md) — what the app suggests and why
-- [Supported devices](docs/supported-devices.md) — what the app can and cannot manage
+- [How it works](docs/how-it-works.md) - MSI vs line-based interrupts, registry keys, reboot behavior
+- [Supported devices](docs/supported-devices.md) - what the app can and cannot manage
 - [Usage](docs/usage.md) — step-by-step guide
 - [Safety](docs/safety.md) — risks, backups, recovery in Safe Mode
 - [Portability](docs/portability.md) — exact file and registry footprint

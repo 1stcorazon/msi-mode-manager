@@ -17,12 +17,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Timestamped JSON backups and `.reg` undo files
 - Backup restore and reset-to-default flows
 - Search, filtering, sorting, and a modified-only view
-- Advisory per-device recommendations for MSI, priority, and message limit
-- `(Recommended)` labels in the priority menu and a selected-device recommendation card
-- Dark-first Fluent UI with animated hover/press button states, painted icons, Segoe UI, high-DPI layout, subtle full-row selection
-- Documentation for recommendations and supported devices
+- Raw MSI, priority, and limit editing with factual risk labels
+- Dark-first Fluent UI with animated hover/press button states, native icons, Segoe UI, high-DPI layout, subtle full-row selection
+- Documentation for supported devices and safety
 - Single-executable static-CRT release with no installer or services
 - Documentation, CI, and release workflow
+
+## [0.2.0] - 2026-11-28
+
+### Changed
+
+- Removed per-device recommendations, the Guidance card, suggested priority labels, and the recommendations documentation. The app now presents raw values and factual risk labels only.
+- Redesigned dialog headers with icon badges, clearer titles/subtitles, and consistent spacing.
+- Reworked the About dialog with version, license, platform, backup location, and repository information.
+- "Open folder" in Backups is now an outlined button with a folder icon.
+- Backup refresh, diagnostics copy, and repository actions now use outlined icon buttons.
+
+### Fixed
+
+- The GitHub repository link (and GitHub button) now opens in the default browser.
 
 ## [0.1.5] - 2026-11-28
 

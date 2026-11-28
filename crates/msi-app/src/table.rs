@@ -242,16 +242,13 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                 });
 
                                 row.col(|ui| {
-                                    let recommendation = device.recommendation();
                                     let response = ui.add_enabled(
                                         admin,
                                         egui::Checkbox::new(&mut device.current.msi, ""),
                                     );
-                                    let response = response.on_hover_text(format!(
-                                        "Recommended: {}\n{}",
-                                        recommendation.msi.label(),
-                                        recommendation.reason
-                                    ));
+                                    let response = response.on_hover_text(
+                                        "Enable MSI (Message Signaled Interrupts) for this device",
+                                    );
                                     if response.clicked() {
                                         new_selected = Some(device_id.clone());
                                     }
@@ -283,8 +280,6 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                 });
 
                                 row.col(|ui| {
-                                    let suggested_priority =
-                                        device.recommendation().priority.suggested_value();
                                     let id = ui.make_persistent_id((
                                         "priority",
                                         &device.info.instance_id,
@@ -294,7 +289,6 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                         ui,
                                         id,
                                         &mut priority,
-                                        suggested_priority,
                                         palette,
                                         admin,
                                     );

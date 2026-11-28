@@ -36,24 +36,13 @@ The MSI settings live under `HKLM\SYSTEM\CurrentControlSet\Enum`, which standard
 
 Windows represents MSI interrupts with negative IRQ values in these APIs. A positive value is generally line-based. Multiple values mean the device has multiple interrupt resources.
 
-## What do the recommendations mean?
-
-The app gives advisory per-device guidance based on the device type and the MSI/MSI-X support Windows reports:
-
-- GPU: MSI enabled, priority **High (Suggested — test)**
-- Network/audio: MSI enabled, priority **keep current**
-- Storage/NVMe/USB/other: keep the current MSI state, priority, and message limit
-- GPU/network/audio message limit: driver default (Recommended)
-
-`(Recommended)` is reserved for well-supported advice. GPU High is marked **Suggested** because results vary. The app deliberately does **not** recommend a specific NVMe priority: some guides suggest High, while the original MSI Utility author recommends leaving it as-is. See [Recommendations](recommendations.md).
-
 ## Does it support every GPU or audio device?
 
 Vendor-wise, yes: AMD, NVIDIA, Intel, and other PCI GPUs/audio controllers can appear. Device-wise, not automatically: the device must be PCI, expose an `Interrupt Management` key, and Windows must report MSI/MSI-X support. Non-PCI devices, audio endpoints, problem devices, and hardware that only supports line-based interrupts are not usable with MSI. See [Supported devices](supported-devices.md).
 
-## Should I set NVMe priority to High?
+## Does the app recommend settings?
 
-There is no universally correct answer. Some community guides recommend it; others (including the original MSI Utility author) recommend leaving the driver's priority alone. Microsoft documents the meaning of the priority value but not a per-device best value. The app therefore preserves the current NVMe priority instead of labeling High or Undefined as recommended. If you experiment, test one device at a time and keep a restore point.
+No. It displays the current MSI, priority, and message-limit values plus factual risk labels for storage and display devices. It does not choose settings for your hardware. Microsoft documents the meaning of these registry values but not a per-device best value. If you experiment, change one device at a time, benchmark, and keep a restore point.
 
 ## Why is a GPU or NVMe drive marked high risk?
 

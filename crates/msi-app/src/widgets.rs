@@ -11,7 +11,6 @@ pub enum ButtonKind {
     Primary,
     Secondary,
     Ghost,
-    AccentOutline,
     Danger,
 }
 
@@ -28,6 +27,9 @@ pub enum Icon {
     Close,
     ChevronDown,
     Delete,
+    Warning,
+    Copy,
+    Link,
 }
 
 impl Icon {
@@ -45,6 +47,9 @@ impl Icon {
             Self::Close => "\u{E711}",
             Self::ChevronDown => "\u{E70D}",
             Self::Delete => "\u{E74D}",
+            Self::Warning => "\u{E7BA}",
+            Self::Copy => "\u{E8C8}",
+            Self::Link => "\u{E71B}",
         }
     }
 }
@@ -56,13 +61,12 @@ pub fn icon_font(size: f32) -> FontId {
 /// Compact priority dropdown used inside the device table.
 ///
 /// This is intentionally custom instead of `egui::ComboBox`: the default
-/// combo popup takes its width from the button, which clipped the
-/// `High (Suggested)` label and its right-hand rounded corners.
+/// combo popup takes its width from the button and clipped its right-hand
+/// rounded corners.
 pub fn priority_picker(
     ui: &mut Ui,
     id: egui::Id,
     value: &mut u32,
-    suggested: Option<u32>,
     palette: Palette,
     enabled: bool,
 ) -> Response {
@@ -136,11 +140,7 @@ pub fn priority_picker(
                 ui.set_min_width(168.0);
                 ui.spacing_mut().item_spacing.y = 2.0;
                 for candidate in 0..=3 {
-                    let label = if Some(candidate) == suggested {
-                        format!("{} (Suggested)", props::priority_name(candidate))
-                    } else {
-                        props::priority_name(candidate).to_string()
-                    };
+                    let label = props::priority_name(candidate);
                     let selected = candidate == *value;
                     let (row_rect, row) = ui
                         .allocate_exact_size(Vec2::new(ui.available_width(), 26.0), Sense::click());
@@ -319,28 +319,6 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, palette: Palette, enabled: bool) -> 
     )
 }
 
-pub fn accent_outline_button(
-    ui: &mut Ui,
-    icon: Icon,
-    text: &str,
-    palette: Palette,
-    enabled: bool,
-) -> Response {
-    animated_button(
-        ui,
-        text,
-        Some(icon),
-        ButtonKind::AccentOutline,
-        palette,
-        enabled,
-        false,
-        28.0,
-        6,
-        0.0,
-        12.0,
-    )
-}
-
 pub fn filter_chip(ui: &mut Ui, text: &str, selected: bool, palette: Palette) -> Response {
     animated_button(
         ui,
@@ -446,12 +424,6 @@ fn animated_button(
                 mix(palette.muted, palette.text, hover_t),
                 None,
             ),
-            ButtonKind::AccentOutline => (
-                with_alpha(palette.accent, 0.08),
-                with_alpha(palette.accent, 0.18),
-                palette.accent,
-                Some(with_alpha(palette.accent, 0.35)),
-            ),
             ButtonKind::Danger => (
                 palette.danger.gamma_multiply(0.10),
                 palette.danger.gamma_multiply(0.18),
@@ -469,7 +441,7 @@ fn animated_button(
     let fill = if press_t > 0.0 {
         let press_color = match kind {
             ButtonKind::Primary => Color32::BLACK,
-            ButtonKind::Secondary | ButtonKind::Ghost | ButtonKind::AccentOutline => palette.accent,
+            ButtonKind::Secondary | ButtonKind::Ghost => palette.accent,
             ButtonKind::Danger => palette.danger,
         };
         mix(fill, press_color, 0.10 * press_t)
@@ -721,7 +693,7 @@ mod tests {
             let mut output = ctx.run_ui(raw, |ui| {
                 let id = ui.make_persistent_id("priority-test");
                 *popup_id = id.with("popup");
-                let response = priority_picker(ui, id, value, Some(3), palette, true);
+                let response = priority_picker(ui, id, value, palette, true);
                 *button_rect = response.rect;
             });
             output.textures_delta.clear();

@@ -84,19 +84,6 @@ pub enum DeviceKind {
     Other,
 }
 
-impl DeviceKind {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Gpu => "GPU",
-            Self::Network => "Network",
-            Self::Audio => "Audio",
-            Self::Storage => "Storage",
-            Self::Usb => "USB",
-            Self::Other => "Other",
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Risk {
     Normal,
@@ -152,10 +139,6 @@ impl Device {
 
     pub fn kind(&self) -> DeviceKind {
         classify_device(self.info.device_class.as_deref(), &self.info.name)
-    }
-
-    pub fn recommendation(&self) -> crate::Recommendation {
-        crate::recommendation::recommend(self)
     }
 
     pub fn risk(&self) -> Risk {
@@ -266,5 +249,38 @@ fn format_limit(value: Option<u32>) -> String {
     match value {
         Some(value) => value.to_string(),
         None => "driver default".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_devices_used_for_risk_labels() {
+        assert_eq!(
+            classify_device(Some("Display"), "AMD Radeon RX 7700 XT"),
+            DeviceKind::Gpu
+        );
+        assert_eq!(
+            classify_device(Some("SCSIAdapter"), "Standard NVM Express Controller"),
+            DeviceKind::Storage
+        );
+        assert_eq!(
+            classify_device(Some("Net"), "Intel Ethernet Controller"),
+            DeviceKind::Network
+        );
+        assert_eq!(
+            classify_device(Some("Media"), "High Definition Audio Controller"),
+            DeviceKind::Audio
+        );
+        assert_eq!(
+            classify_device(Some("USB"), "AMD USB 3.10 Host Controller"),
+            DeviceKind::Usb
+        );
+        assert_eq!(
+            classify_device(Some("Unknown"), "Some Device"),
+            DeviceKind::Other
+        );
     }
 }

@@ -1,5 +1,5 @@
 use eframe::egui::{self, Align, Frame, Layout, Margin, RichText, Stroke, Ui, Vec2};
-use msi_core::{DeviceChange, MsiAdvice, Risk, props};
+use msi_core::{DeviceChange, Risk, props};
 
 use crate::app::{DetailsTab, Dialog, MsiApp, ToastKind};
 use crate::theme::Palette;
@@ -25,7 +25,6 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
     let mut copies: Vec<String> = Vec::new();
     let mut open_regedit = false;
     let mut reset = false;
-    let mut use_recommended = false;
 
     let content_width = ui.available_width();
     ui.allocate_ui_with_layout(
@@ -108,14 +107,7 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
         .show(ui, |ui| {
             match app.details_tab {
                 DetailsTab::Overview => {
-                    overview(
-                        &device,
-                        ui,
-                        palette,
-                        &mut copies,
-                        app.admin,
-                        &mut use_recommended,
-                    );
+                    overview(&device, ui, palette, &mut copies);
                 }
                 DetailsTab::Pnp => {
                     widgets::section_title(ui, "Device PNP properties", palette);
@@ -195,19 +187,9 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
     if reset {
         app.dialog = Dialog::Reset(device.info.instance_id);
     }
-    if use_recommended {
-        app.apply_recommended_values();
-    }
 }
 
-fn overview(
-    device: &msi_core::Device,
-    ui: &mut Ui,
-    palette: Palette,
-    copies: &mut Vec<String>,
-    admin: bool,
-    use_recommended: &mut bool,
-) {
+fn overview(device: &msi_core::Device, ui: &mut Ui, palette: Palette, copies: &mut Vec<String>) {
     let msi_label = if device.current.msi {
         "Enabled"
     } else {
@@ -235,99 +217,6 @@ fn overview(
                     ui.label(RichText::new(msi_label).strong().color(msi_fg));
                 });
             });
-        });
-
-    let recommendation = device.recommendation();
-    let uses_recommendation = recommendation.matches(&device.current);
-    let msi_color = match recommendation.msi {
-        MsiAdvice::Enable => palette.success,
-        MsiAdvice::KeepCurrent | MsiAdvice::Unavailable => palette.muted,
-    };
-
-    ui.add_space(8.0);
-    Frame::new()
-        .fill(palette.accent.gamma_multiply(0.06))
-        .stroke(Stroke::new(1.0, palette.accent.gamma_multiply(0.24)))
-        .corner_radius(6)
-        .inner_margin(Margin::symmetric(10, 8))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("GUIDANCE")
-                        .size(10.0)
-                        .strong()
-                        .color(palette.accent),
-                );
-                widgets::pill(
-                    ui,
-                    recommendation.kind.label(),
-                    palette.info,
-                    palette.info.gamma_multiply(0.12),
-                );
-                if uses_recommendation {
-                    widgets::pill(
-                        ui,
-                        "MATCHES",
-                        palette.success,
-                        palette.success.gamma_multiply(0.14),
-                    );
-                }
-            });
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new(format!("MSI: {}", recommendation.msi_text()))
-                    .size(12.0)
-                    .strong()
-                    .color(msi_color),
-            );
-            ui.label(
-                RichText::new(format!("Priority: {}", recommendation.priority_text()))
-                    .size(11.5)
-                    .color(palette.text),
-            );
-            ui.label(
-                RichText::new(format!("Message limit: {}", recommendation.limit_text()))
-                    .size(11.5)
-                    .color(palette.text),
-            );
-            ui.add_space(3.0);
-            ui.add(
-                egui::Label::new(
-                    RichText::new(&recommendation.reason)
-                        .size(11.0)
-                        .color(palette.muted),
-                )
-                .wrap(),
-            );
-            ui.add_space(6.0);
-
-            if widgets::accent_outline_button(
-                ui,
-                widgets::Icon::Check,
-                "Use recommended values",
-                palette,
-                admin && !uses_recommendation,
-            )
-            .on_hover_text(
-                "Stages these settings for the selected device. You still need to review and apply the change.",
-            )
-            .clicked()
-            {
-                *use_recommended = true;
-            }
-            if !admin {
-                ui.label(
-                    RichText::new("Restart as administrator to stage recommended values.")
-                        .size(10.5)
-                        .color(palette.muted),
-                );
-            } else if uses_recommendation {
-                ui.label(
-                    RichText::new("Current settings match this guidance.")
-                        .size(10.5)
-                        .color(palette.success),
-                );
-            }
         });
 
     ui.add_space(8.0);

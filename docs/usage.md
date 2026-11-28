@@ -53,22 +53,9 @@ Double-click a device name to copy its full registry path. The details pane also
 | Limit | `MessageNumberLimit`; empty means driver default |
 | Max | Maximum MSI limit reported by the hardware |
 
-## 4. Use the recommendations
+## 4. Edit settings
 
-When a device is selected, the details pane shows a **Guidance** card with:
-
-- suggested MSI state
-- suggested interrupt priority, if there is one
-- suggested message limit (or keep current)
-- a one-line explanation
-
-`(Recommended)` is used only for well-supported advice. A GPU priority is marked **High (Suggested)** because results vary. Network, audio, storage, USB, and other devices show **Keep current** for priority; the app does not claim that High or Undefined is universally better for NVMe.
-
-Click **Use recommended values** to stage the guidance for the selected device. This does **not** write anything; it only fills in the pending settings. For “keep current” priorities, the current value is preserved. Review and click **Apply changes**.
-
-Guidance is advisory and generic. See [Recommendations](recommendations.md) for the full policy and evidence.
-
-## 5. Edit settings
+The app shows the current values and factual risk labels. It does **not** choose settings for your hardware or provide automatic recommendations.
 
 With administrator mode enabled:
 
@@ -80,7 +67,7 @@ Invalid limits are highlighted in red and block **Apply changes**.
 
 The details pane shows the pending change summary before you apply.
 
-## 6. Apply changes
+## 5. Apply changes
 
 Click **Apply changes**. A confirmation dialog lists every affected device and the exact settings that will change. High-risk devices are marked.
 
@@ -95,7 +82,7 @@ When you confirm:
 
 If a device changed since the scan, the app refuses to overwrite it and asks you to refresh. This prevents silently clobbering a change made by Device Manager or another tool.
 
-## 7. Revert
+## 6. Revert
 
 ### Restore a backup
 
@@ -121,7 +108,7 @@ A backup is created first.
 
 Each backup contains `undo.reg`, a standard Registry Editor file. Double-click it (or import it in Safe Mode) to restore the previous values. See [Safety](safety.md).
 
-## 8. Read-only mode
+## 7. Read-only mode
 
 You can use the app indefinitely in read-only mode to inspect devices, search, copy registry paths, and review backups. Editing requires elevation because Windows protects the `HKLM\SYSTEM\CurrentControlSet\Enum` tree.
 

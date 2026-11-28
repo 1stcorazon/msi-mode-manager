@@ -38,8 +38,7 @@ The UI never writes registry values directly. It builds a change plan, asks the 
 | `device.rs` | Enumerates `HKLM\SYSTEM\CurrentControlSet\Enum\PCI`, opens device-info entries with SetupAPI, reads PNP/PCI properties, parses IRQ descriptors with Cfgmgr32 |
 | `registry.rs` | Reads and writes `MessageSignaledInterruptProperties` and `Affinity Policy`, applies per-device changes, resets values, restores snapshots |
 | `props.rs` | Windows property keys, interrupt mode/priority formatting, IRQ summaries |
-| `recommendation.rs` | Device-kind classification and advisory MSI/priority/limit recommendations |
-| `model.rs` | `Device`, `MsiSettings`, `RegistrySnapshot`, change plans, risk classification |
+| `model.rs` | `Device`, `MsiSettings`, `RegistrySnapshot`, change plans, device classification, risk labels |
 | `backup.rs` | Timestamped JSON backups, `.reg` undo generation, backup listing/loading/restoring |
 | `platform.rs` | Elevation checks, self-elevation, shell open/regedit, theme/accent detection, app directory |
 | `error.rs` | Typed errors for the UI and logs-free diagnostics |

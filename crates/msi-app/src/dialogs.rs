@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui::{self, Align, Frame, Layout, Margin, RichText, Sense, Stroke, Vec2};
 use msi_core::{Risk, build_change_plan, load_backup};
 
-use crate::app::{Dialog, MsiApp};
+use crate::app::{Dialog, MsiApp, ToastKind};
 use crate::theme::Palette;
 use crate::widgets;
 
@@ -28,6 +28,32 @@ fn dialog_actions(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), add_contents);
     });
+}
+
+fn dialog_header(
+    ui: &mut egui::Ui,
+    palette: Palette,
+    icon: widgets::Icon,
+    accent: egui::Color32,
+    title: &str,
+    subtitle: Option<&str>,
+) {
+    ui.horizontal(|ui| {
+        let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(42.0), Sense::hover());
+        ui.painter()
+            .circle_filled(icon_rect.center(), 21.0, accent.gamma_multiply(0.12));
+        widgets::paint_icon(ui.painter(), icon_rect.center(), 19.0, accent, icon);
+        ui.add_space(5.0);
+        ui.vertical(|ui| {
+            ui.label(RichText::new(title).size(19.0).strong().color(palette.text));
+            if let Some(subtitle) = subtitle {
+                ui.label(RichText::new(subtitle).size(12.0).color(palette.muted));
+            }
+        });
+    });
+    ui.add_space(12.0);
+    widgets::divider(ui, palette);
+    ui.add_space(8.0);
 }
 
 fn backups_empty_state(ui: &mut egui::Ui, palette: Palette) {
@@ -70,25 +96,22 @@ fn apply_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
     }
     let mut confirm = false;
     let mut cancel = false;
+    let subtitle = format!(
+        "{} device{} will be written to the Windows registry.",
+        changes.len(),
+        if changes.len() == 1 { "" } else { "s" }
+    );
 
     egui::Modal::new(egui::Id::unique("apply-changes")).show(ctx, |ui| {
         ui.set_min_width(560.0);
-        ui.label(
-            RichText::new("Apply interrupt changes?")
-                .size(18.0)
-                .strong()
-                .color(palette.text),
+        dialog_header(
+            ui,
+            palette,
+            widgets::Icon::Check,
+            palette.accent,
+            "Apply interrupt changes?",
+            Some(&subtitle),
         );
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new(format!(
-                "{} device{} will be written to the Windows registry.",
-                changes.len(),
-                if changes.len() == 1 { "" } else { "s" }
-            ))
-            .color(palette.muted),
-        );
-        ui.add_space(10.0);
 
         egui::ScrollArea::vertical()
             .max_height(280.0)
@@ -155,7 +178,15 @@ fn apply_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
         }
 
         dialog_actions(ui, |ui| {
-            if widgets::primary_button(ui, "Apply changes", palette, app.admin).clicked() {
+            if widgets::primary_icon_button(
+                ui,
+                widgets::Icon::Check,
+                "Apply changes",
+                palette,
+                app.admin,
+            )
+            .clicked()
+            {
                 confirm = true;
             }
             if widgets::secondary_button(ui, "Cancel", palette).clicked() {
@@ -180,29 +211,14 @@ fn backups_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
 
     egui::Modal::new(egui::Id::unique("backups")).show(ctx, |ui| {
         ui.set_min_width(560.0);
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new("Backups")
-                        .size(18.0)
-                        .strong()
-                        .color(palette.text),
-                );
-                ui.label(
-                    RichText::new("Timestamped backups live next to the executable.")
-                        .color(palette.muted),
-                );
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::icon_button(ui, widgets::Icon::Refresh, palette, true)
-                    .on_hover_text("Reload the backup list")
-                    .clicked()
-                {
-                    refresh = true;
-                }
-            });
-        });
-        ui.add_space(10.0);
+        dialog_header(
+            ui,
+            palette,
+            widgets::Icon::Folder,
+            palette.accent,
+            "Backups",
+            Some("Timestamped backups stored next to the executable."),
+        );
 
         Frame::new()
             .fill(palette.bg)
@@ -250,8 +266,12 @@ fn backups_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
                                             ui.with_layout(
                                                 Layout::right_to_left(Align::Center),
                                                 |ui| {
-                                                    if widgets::primary_button(
-                                                        ui, "Restore", palette, app.admin,
+                                                    if widgets::primary_icon_button(
+                                                        ui,
+                                                        widgets::Icon::Refresh,
+                                                        "Restore",
+                                                        palette,
+                                                        app.admin,
                                                     )
                                                     .clicked()
                                                     {
@@ -293,8 +313,17 @@ fn backups_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
             if widgets::secondary_button(ui, "Close", palette).clicked() {
                 close = true;
             }
-            if widgets::ghost_button(ui, "Open backups folder", palette).clicked() {
+            if widgets::secondary_icon_button(ui, widgets::Icon::Folder, "Open folder", palette)
+                .on_hover_text("Open the backups folder in Explorer")
+                .clicked()
+            {
                 open_folder = true;
+            }
+            if widgets::secondary_icon_button(ui, widgets::Icon::Refresh, "Refresh", palette)
+                .on_hover_text("Reload the backup list")
+                .clicked()
+            {
+                refresh = true;
             }
         });
     });
@@ -328,18 +357,18 @@ fn reset_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette, instanc
 
     egui::Modal::new(egui::Id::unique("reset-device")).show(ctx, |ui| {
         ui.set_min_width(500.0);
-        ui.label(
-            RichText::new("Reset overrides?")
-                .size(18.0)
-                .strong()
-                .color(palette.text),
+        dialog_header(
+            ui,
+            palette,
+            widgets::Icon::Warning,
+            palette.warning,
+            "Reset overrides?",
+            Some(&device.info.name),
         );
-        ui.add_space(4.0);
         ui.label(
-            RichText::new(format!(
-                "Remove MSISupported, MessageNumberLimit, and DevicePriority for \"{}\".",
-                device.info.name
-            ))
+            RichText::new(
+                "This removes MSISupported, MessageNumberLimit, and DevicePriority for this device.",
+            )
             .color(palette.text),
         );
         ui.add_space(8.0);
@@ -350,16 +379,14 @@ fn reset_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette, instanc
             .color(palette.muted),
         );
         dialog_actions(ui, |ui| {
-            let reset = egui::Button::new(
-                RichText::new("Reset device")
-                    .color(palette.danger)
-                    .strong(),
+            if widgets::danger_icon_button(
+                ui,
+                widgets::Icon::Refresh,
+                "Reset device",
+                palette,
             )
-            .fill(palette.danger.gamma_multiply(0.12))
-            .stroke(Stroke::new(1.0, palette.danger.gamma_multiply(0.4)))
-            .corner_radius(6)
-            .min_size(egui::Vec2::new(100.0, 30.0));
-            if ui.add(reset).clicked() {
+            .clicked()
+            {
                 confirm = true;
             }
             if widgets::secondary_button(ui, "Cancel", palette).clicked() {
@@ -385,27 +412,24 @@ fn restore_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette, path:
     };
     let mut confirm = false;
     let mut cancel = false;
+    let subtitle = format!(
+        "{} · {} device{} · app {}",
+        msi_core::platform::format_local_datetime(&bundle.created_at),
+        bundle.changes.len(),
+        if bundle.changes.len() == 1 { "" } else { "s" },
+        bundle.app_version
+    );
 
     egui::Modal::new(egui::Id::unique("restore-backup")).show(ctx, |ui| {
         ui.set_min_width(520.0);
-        ui.label(
-            RichText::new("Restore backup?")
-                .size(18.0)
-                .strong()
-                .color(palette.text),
+        dialog_header(
+            ui,
+            palette,
+            widgets::Icon::Refresh,
+            palette.accent,
+            "Restore backup?",
+            Some(&subtitle),
         );
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new(format!(
-                "{} · {} device{} · app {}",
-                msi_core::platform::format_local_datetime(&bundle.created_at),
-                bundle.changes.len(),
-                if bundle.changes.len() == 1 { "" } else { "s" },
-                bundle.app_version
-            ))
-            .color(palette.muted),
-        );
-        ui.add_space(8.0);
         if bundle.changes.is_empty() {
             ui.label(
                 RichText::new("This backup contains no device changes.")
@@ -434,7 +458,15 @@ fn restore_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette, path:
             .color(palette.muted),
         );
         dialog_actions(ui, |ui| {
-            if widgets::primary_button(ui, "Restore", palette, app.admin).clicked() {
+            if widgets::primary_icon_button(
+                ui,
+                widgets::Icon::Refresh,
+                "Restore",
+                palette,
+                app.admin,
+            )
+            .clicked()
+            {
                 confirm = true;
             }
             if widgets::secondary_button(ui, "Cancel", palette).clicked() {
@@ -460,27 +492,24 @@ fn delete_backup_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette,
     };
     let mut confirm = false;
     let mut cancel = false;
+    let subtitle = format!(
+        "{} · {} device{} · app {}",
+        msi_core::platform::format_local_datetime(&bundle.created_at),
+        bundle.changes.len(),
+        if bundle.changes.len() == 1 { "" } else { "s" },
+        bundle.app_version
+    );
 
     egui::Modal::new(egui::Id::unique("delete-backup")).show(ctx, |ui| {
         ui.set_min_width(500.0);
-        ui.label(
-            RichText::new("Delete this backup?")
-                .size(18.0)
-                .strong()
-                .color(palette.text),
+        dialog_header(
+            ui,
+            palette,
+            widgets::Icon::Delete,
+            palette.danger,
+            "Delete backup?",
+            Some(&subtitle),
         );
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new(format!(
-                "{} · {} device{} · app {}",
-                msi_core::platform::format_local_datetime(&bundle.created_at),
-                bundle.changes.len(),
-                if bundle.changes.len() == 1 { "" } else { "s" },
-                bundle.app_version
-            ))
-            .color(palette.muted),
-        );
-        ui.add_space(10.0);
         Frame::new()
             .fill(palette.danger.gamma_multiply(0.08))
             .corner_radius(6)
@@ -530,13 +559,14 @@ fn discard_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
     let mut cancel = false;
     egui::Modal::new(egui::Id::unique("discard-refresh")).show(ctx, |ui| {
         ui.set_min_width(440.0);
-        ui.label(
-            RichText::new("Discard unsaved changes?")
-                .size(18.0)
-                .strong()
-                .color(palette.text),
+        dialog_header(
+            ui,
+            palette,
+            widgets::Icon::Refresh,
+            palette.warning,
+            "Discard unsaved changes?",
+            Some("The device list will be reloaded from Windows."),
         );
-        ui.add_space(4.0);
         ui.label(
             RichText::new(
                 "Refreshing will re-read the registry and discard the edits you have not applied.",
@@ -544,7 +574,15 @@ fn discard_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
             .color(palette.muted),
         );
         dialog_actions(ui, |ui| {
-            if widgets::primary_button(ui, "Discard and refresh", palette, true).clicked() {
+            if widgets::primary_icon_button(
+                ui,
+                widgets::Icon::Refresh,
+                "Discard and refresh",
+                palette,
+                true,
+            )
+            .clicked()
+            {
                 discard = true;
             }
             if widgets::secondary_button(ui, "Cancel", palette).clicked() {
@@ -561,80 +599,162 @@ fn discard_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
 }
 
 fn about_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette) {
+    const REPOSITORY: &str = "https://github.com/1stcorazon/msi-mode-manager";
     let mut close = false;
     let mut copy_diagnostics = false;
+    let mut open_repository = false;
 
     egui::Modal::new(egui::Id::unique("about")).show(ctx, |ui| {
-        ui.set_min_width(520.0);
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new("MSI Mode Manager")
-                    .size(20.0)
-                    .strong()
-                    .color(palette.text),
-            );
-            widgets::pill(
-                ui,
-                &format!("v{}", env!("CARGO_PKG_VERSION")),
-                palette.accent,
-                palette.accent.gamma_multiply(0.14),
-            );
-        });
-        ui.label(
-            RichText::new("Portable, open-source Message Signaled Interrupts manager for Windows 11.")
-                .color(palette.muted),
+        ui.set_min_width(560.0);
+        dialog_header(
+            ui,
+            palette,
+            widgets::Icon::Info,
+            palette.accent,
+            "MSI Mode Manager",
+            Some("Message Signaled Interrupts manager for Windows 10 and 11"),
         );
-        ui.add_space(10.0);
-        widgets::divider(ui, palette);
-        ui.add_space(10.0);
+        ui.label(
+            RichText::new(
+                "A portable utility for inspecting PCI interrupt configuration and editing MSI mode, interrupt priority, and message limits.",
+            )
+            .color(palette.text),
+        );
+        ui.add_space(12.0);
 
         Frame::new()
             .fill(palette.surface_alt)
-            .corner_radius(6)
-            .inner_margin(Margin::symmetric(10, 8))
+            .stroke(Stroke::new(1.0, palette.border))
+            .corner_radius(8)
+            .inner_margin(Margin::symmetric(12, 10))
             .show(ui, |ui| {
-                ui.label(
-                    RichText::new(
-                        "No installer. No services. No telemetry. No network access. No AppData footprint.",
-                    )
-                    .size(11.5)
-                    .color(palette.success),
-                );
-                ui.label(
-                    RichText::new(
-                        "Only the MSI registry values you apply are changed. Backups and undo files stay next to the executable.",
-                    )
-                    .size(11.5)
-                    .color(palette.text),
-                );
+                egui::Grid::new("about-metadata")
+                    .num_columns(2)
+                    .spacing([28.0, 7.0])
+                    .min_col_width(84.0)
+                    .show(ui, |ui| {
+                        ui.label(
+                            RichText::new("Version")
+                                .size(11.5)
+                                .color(palette.muted),
+                        );
+                        ui.label(
+                            RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
+                                .size(12.0)
+                                .color(palette.text),
+                        );
+                        ui.end_row();
+
+                        ui.label(
+                            RichText::new("License")
+                                .size(11.5)
+                                .color(palette.muted),
+                        );
+                        ui.label(RichText::new("MIT").size(12.0).color(palette.text));
+                        ui.end_row();
+
+                        ui.label(
+                            RichText::new("Platform")
+                                .size(11.5)
+                                .color(palette.muted),
+                        );
+                        ui.label(
+                            RichText::new("Windows 10 / 11 x64")
+                                .size(12.0)
+                                .color(palette.text),
+                        );
+                        ui.end_row();
+
+                        ui.label(
+                            RichText::new("Backups")
+                                .size(11.5)
+                                .color(palette.muted),
+                        );
+                        ui.label(
+                            RichText::new("Next to the executable")
+                                .size(12.0)
+                                .color(palette.text),
+                        );
+                        ui.end_row();
+
+                        ui.label(
+                            RichText::new("Repository")
+                                .size(11.5)
+                                .color(palette.muted),
+                        );
+                        if ui
+                            .hyperlink_to(
+                                RichText::new("github.com/1stcorazon/msi-mode-manager")
+                                    .size(12.0),
+                                REPOSITORY,
+                            )
+                            .clicked()
+                        {
+                            open_repository = true;
+                        }
+                        ui.end_row();
+                    });
             });
 
-        ui.add_space(10.0);
+        ui.add_space(12.0);
         ui.label(
             RichText::new(
-                "MIT licensed. Inspired by the original MSI Utility v3; not affiliated with Micro-Star International, Microsoft, AMD, NVIDIA, or the original author.",
+                "No telemetry, services, or AppData files. The app changes only the registry values you apply; backups stay next to the executable.",
             )
-            .size(11.0)
+            .size(11.5)
             .color(palette.muted),
         );
-        ui.add_space(6.0);
-        ui.hyperlink_to(
-            "github.com/1stcorazon/msi-mode-manager",
-            "https://github.com/1stcorazon/msi-mode-manager",
+        ui.add_space(10.0);
+        widgets::divider(ui, palette);
+        ui.add_space(8.0);
+        ui.label(
+            RichText::new(
+                "Independent open-source project. Not affiliated with Micro-Star International, Microsoft, AMD, NVIDIA, or the original MSI Utility author.",
+            )
+            .size(10.5)
+            .color(palette.muted),
+        );
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new("© 2026 the MSI Mode Manager contributors.")
+                .size(10.5)
+                .color(palette.muted),
         );
         dialog_actions(ui, |ui| {
-            if widgets::secondary_button(ui, "Close", palette).clicked() {
+            if widgets::primary_button(ui, "Close", palette, true).clicked() {
                 close = true;
             }
-            if widgets::ghost_button(ui, "Copy diagnostics", palette).clicked() {
+            if widgets::secondary_icon_button(
+                ui,
+                widgets::Icon::Copy,
+                "Copy diagnostics",
+                palette,
+            )
+            .clicked()
+            {
                 copy_diagnostics = true;
+            }
+            if widgets::secondary_icon_button(
+                ui,
+                widgets::Icon::Link,
+                "GitHub",
+                palette,
+            )
+            .on_hover_text(REPOSITORY)
+            .clicked()
+            {
+                open_repository = true;
             }
         });
     });
 
     if copy_diagnostics {
         app.copy_diagnostics(ctx);
-    } else if close {
+    }
+    if open_repository && let Err(error) = msi_core::platform::open_url(REPOSITORY) {
+        app.set_toast(error.to_string(), ToastKind::Error);
+    }
+    if close {
         app.dialog = Dialog::None;
     }
 }
@@ -643,19 +763,22 @@ fn error_dialog(app: &mut MsiApp, ctx: &egui::Context, palette: Palette, message
     let mut close = false;
     egui::Modal::new(egui::Id::unique("error")).show(ctx, |ui| {
         ui.set_min_width(480.0);
-        ui.label(
-            RichText::new("Something went wrong")
-                .size(18.0)
-                .strong()
-                .color(palette.danger),
+        dialog_header(
+            ui,
+            palette,
+            widgets::Icon::Warning,
+            palette.danger,
+            "Something went wrong",
+            None,
         );
-        ui.add_space(6.0);
         ui.label(RichText::new(message).color(palette.text));
         dialog_actions(ui, |ui| {
             if widgets::primary_button(ui, "Close", palette, true).clicked() {
                 close = true;
             }
-            if widgets::ghost_button(ui, "Copy details", palette).clicked() {
+            if widgets::secondary_icon_button(ui, widgets::Icon::Copy, "Copy details", palette)
+                .clicked()
+            {
                 app.copy(ctx, message.to_owned());
             }
         });

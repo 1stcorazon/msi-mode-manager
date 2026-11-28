@@ -198,6 +198,10 @@ impl MsiApp {
                         .map(|backup| Dialog::DeleteBackup(backup.directory.clone()))
                         .unwrap_or(Dialog::Backups)
                 }
+                "error" => Dialog::Error(
+                    "The requested operation could not be completed.\n\nThis is an example error dialog used to review the layout."
+                        .into(),
+                ),
                 _ => Dialog::None,
             };
         }
@@ -324,54 +328,6 @@ impl MsiApp {
         self.devices
             .iter()
             .find(|device| &device.info.instance_id == selected)
-    }
-
-    pub fn selected_device_mut(&mut self) -> Option<&mut Device> {
-        let selected = self.selected.clone()?;
-        self.devices
-            .iter_mut()
-            .find(|device| device.info.instance_id == selected)
-    }
-
-    pub fn apply_recommended_values(&mut self) {
-        if !self.admin {
-            self.set_toast(
-                "Restart as administrator to change interrupt settings",
-                ToastKind::Error,
-            );
-            return;
-        }
-
-        let (id, next, changed) = {
-            let Some(device) = self.selected_device_mut() else {
-                self.set_toast("Select a device first", ToastKind::Info);
-                return;
-            };
-            let id = device.info.instance_id.clone();
-            let next = device.recommendation().settings(device.current);
-            let changed = next != device.current;
-            if changed {
-                device.current = next;
-            }
-            (id, next, changed)
-        };
-
-        if !changed {
-            self.set_toast("Already using the recommended values", ToastKind::Info);
-            return;
-        }
-
-        self.limit_buffers.insert(
-            id.clone(),
-            next.limit
-                .map(|value| value.to_string())
-                .unwrap_or_default(),
-        );
-        self.invalid_limits.remove(&id);
-        self.set_toast(
-            "Recommended values staged. Review the change and click Apply.",
-            ToastKind::Info,
-        );
     }
 
     pub fn dirty_count(&self) -> usize {
