@@ -24,6 +24,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Single-executable static-CRT release with no installer or services
 - Documentation, CI, and release workflow
 
+## [0.1.1] - 2026-11-28
+
+### Fixed
+
+- Clipboard copy now actually writes to the Windows clipboard (enabled the eframe clipboard integration).
+- The details-pane scrollbar reserves layout space and no longer covers the Copy buttons.
+- Removed the accidental column/details resize grab handles and text-selection cursor in the device table.
+
+### Changed
+
+- Dark mode is the startup default.
+- Animated hover/press states and painted icons for the main toolbar, status badges, and recommendation action.
+
 ## [0.1.0] - TBD
 
 First public preview.

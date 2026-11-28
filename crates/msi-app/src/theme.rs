@@ -189,6 +189,16 @@ pub fn apply(ctx: &egui::Context, theme: Theme) {
     style.animation_time = 0.14;
     style.interaction.selectable_labels = false;
     style.interaction.multi_widget_text_select = false;
+    // Reserve space for floating scroll bars instead of letting them cover
+    // right-aligned controls such as the copy buttons in the details pane.
+    let mut scroll = style.spacing.scroll;
+    scroll.floating = true;
+    scroll.floating_allocated_width = 10.0;
+    scroll.bar_width = 10.0;
+    scroll.floating_width = 6.0;
+    scroll.bar_inner_margin = 2.0;
+    scroll.bar_outer_margin = 0.0;
+    style.spacing.scroll = scroll;
     style.text_styles.insert(
         TextStyle::Small,
         FontId::new(11.5, FontFamily::Proportional),
