@@ -1,4 +1,4 @@
-use eframe::egui::{self, Align, Frame, Layout, Margin, RichText, Stroke, Ui};
+use eframe::egui::{self, Align, Frame, Layout, Margin, RichText, Stroke, Ui, Vec2};
 use msi_core::{DeviceChange, MsiAdvice, Risk, props};
 
 use crate::app::{DetailsTab, Dialog, MsiApp, ToastKind};
@@ -27,18 +27,25 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
     let mut reset = false;
     let mut use_recommended = false;
 
-    ui.horizontal(|ui| {
-        ui.add(
-            egui::Label::new(
-                RichText::new(&device.info.name)
-                    .size(15.0)
-                    .strong()
-                    .color(palette.text),
+    let content_width = ui.available_width();
+    ui.allocate_ui_with_layout(
+        Vec2::new(content_width, 20.0),
+        Layout::left_to_right(Align::Center),
+        |ui| {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(&device.info.name)
+                        .size(15.0)
+                        .strong()
+                        .color(palette.text),
+                )
+                .truncate(),
             )
-            .truncate(),
-        )
-        .on_hover_text(&device.info.name);
+            .on_hover_text(&device.info.name);
+        },
+    );
 
+    ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let (label, fg, bg) = match device.risk() {
                 Risk::Normal => ("NORMAL", palette.muted, palette.surface_alt),
@@ -64,16 +71,23 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
             }
         });
     });
-    ui.add(
-        egui::Label::new(
-            RichText::new(&device.info.instance_id)
-                .monospace()
-                .size(10.0)
-                .color(palette.muted),
-        )
-        .truncate(),
-    )
-    .on_hover_text(&device.info.instance_id);
+    ui.add_space(2.0);
+    ui.allocate_ui_with_layout(
+        Vec2::new(content_width, 14.0),
+        Layout::left_to_right(Align::Center),
+        |ui| {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(&device.info.instance_id)
+                        .monospace()
+                        .size(10.0)
+                        .color(palette.muted),
+                )
+                .truncate(),
+            )
+            .on_hover_text(&device.info.instance_id);
+        },
+    );
 
     ui.add_space(8.0);
     widgets::divider(ui, palette);
@@ -86,6 +100,9 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
     });
     ui.add_space(4.0);
 
+    // The details pane gets a wider scrollbar gutter than the table so the
+    // Copy column stays well clear of the scrollbar.
+    ui.style_mut().spacing.scroll.floating_allocated_width = 18.0;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -258,10 +275,13 @@ fn overview(
                     .color(palette.text),
             );
             ui.add_space(3.0);
-            ui.label(
-                RichText::new(&recommendation.reason)
-                    .size(11.0)
-                    .color(palette.muted),
+            ui.add(
+                egui::Label::new(
+                    RichText::new(&recommendation.reason)
+                        .size(11.0)
+                        .color(palette.muted),
+                )
+                .wrap(),
             );
             ui.add_space(6.0);
 
@@ -397,12 +417,15 @@ fn overview(
                         .strong()
                         .color(palette.danger),
                 );
-                ui.label(
-                    RichText::new(
-                        "Changing interrupt settings on storage or display devices can cause instability or prevent Windows from booting. The backup is created automatically.",
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(
+                            "Changing interrupt settings on storage or display devices can cause instability or prevent Windows from booting. The backup is created automatically.",
+                        )
+                        .size(11.5)
+                        .color(palette.text),
                     )
-                    .size(11.5)
-                    .color(palette.text),
+                    .wrap(),
                 );
             });
     }

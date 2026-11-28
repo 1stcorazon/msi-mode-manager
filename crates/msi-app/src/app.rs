@@ -178,6 +178,15 @@ impl MsiApp {
             };
         }
 
+        #[cfg(debug_assertions)]
+        if let Ok(tab) = std::env::var("MSI_MODE_MANAGER_TAB") {
+            app.details_tab = match tab.to_ascii_lowercase().as_str() {
+                "pnp" => DetailsTab::Pnp,
+                "pci" => DetailsTab::Pci,
+                _ => DetailsTab::Overview,
+            };
+        }
+
         app
     }
 

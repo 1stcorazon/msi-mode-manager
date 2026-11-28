@@ -24,6 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Single-executable static-CRT release with no installer or services
 - Documentation, CI, and release workflow
 
+## [0.1.2] - 2026-11-28
+
+### Fixed
+
+- Long device names no longer widen/clip the details panel.
+- Long PNP/registry values wrap in a fixed value column; the Copy column can no longer overlap the text.
+- The details scrollbar reserves a wider gutter and stays clear of Copy.
+- Row selection is now handled explicitly for the name, status dot, IRQ, modes, priority, limit, MSI, max, and risk marker.
+
 ## [0.1.1] - 2026-11-28
 
 ### Fixed

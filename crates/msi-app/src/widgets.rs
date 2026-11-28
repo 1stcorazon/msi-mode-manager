@@ -499,7 +499,7 @@ pub fn paint_icon(painter: &egui::Painter, center: Pos2, size: f32, color: Color
 }
 
 pub fn risk_marker(ui: &mut Ui, color: Color32) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::click());
     ui.painter()
         .circle_filled(rect.center(), 6.0, color.gamma_multiply(0.16));
     ui.painter().text(
@@ -532,25 +532,49 @@ pub fn key_value(
 ) {
     ui.add_space(6.0);
     ui.label(RichText::new(label).size(11.0).color(palette.muted));
-    ui.horizontal(|ui| {
-        ui.add(
-            egui::Label::new(RichText::new(value).monospace().color(palette.text))
-                .wrap()
-                .selectable(true),
+
+    let available = ui.available_width();
+    let copy_width = if copy.is_some() { 44.0 } else { 0.0 };
+    let item_spacing = ui.spacing().item_spacing.x;
+    let gap = if copy.is_some() { item_spacing } else { 0.0 };
+    let value_width = (available - copy_width - gap).max(60.0);
+
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(
+            Vec2::new(value_width, 0.0),
+            egui::Layout::top_down(egui::Align::LEFT),
+            |ui| {
+                ui.set_min_width(value_width);
+                ui.set_max_width(value_width);
+                ui.add(
+                    egui::Label::new(RichText::new(value).monospace().color(palette.text))
+                        .wrap()
+                        .selectable(true),
+                );
+            },
         );
+
         if let Some(copies) = copy {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add(
-                        egui::Button::new(RichText::new("Copy").size(10.0).color(palette.accent))
+            ui.allocate_ui_with_layout(
+                Vec2::new(copy_width, 0.0),
+                egui::Layout::top_down(egui::Align::RIGHT),
+                |ui| {
+                    ui.set_min_width(copy_width);
+                    ui.set_max_width(copy_width);
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new("Copy").size(10.0).color(palette.accent),
+                            )
                             .frame(false),
-                    )
-                    .on_hover_cursor(CursorIcon::PointingHand)
-                    .clicked()
-                {
-                    copies.push(value.to_owned());
-                }
-            });
+                        )
+                        .on_hover_cursor(CursorIcon::PointingHand)
+                        .clicked()
+                    {
+                        copies.push(value.to_owned());
+                    }
+                },
+            );
         }
     });
 }

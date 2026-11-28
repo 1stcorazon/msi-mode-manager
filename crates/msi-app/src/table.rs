@@ -155,13 +155,18 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                             let device = &mut devices[index];
                             let selected = selected_id.as_deref() == Some(&device.info.instance_id);
                             let risk = device.risk();
+                            let device_id = device.info.instance_id.clone();
 
                             body.row(34.0, |mut row| {
                                 row.set_selected(selected);
                                 row.col(|ui| {
                                     let (rect, dot_response) =
-                                        ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
-                                    dot_response.on_hover_cursor(CursorIcon::PointingHand);
+                                        ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+                                    let dot_response =
+                                        dot_response.on_hover_cursor(CursorIcon::PointingHand);
+                                    if dot_response.clicked() {
+                                        new_selected = Some(device_id.clone());
+                                    }
                                     let color = if device.current.msi {
                                         palette.success
                                     } else if device.info.supported_modes & 0b110 != 0 {
@@ -194,13 +199,20 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                         )
                                         .on_hover_text(&device.info.instance_id)
                                         .on_hover_cursor(CursorIcon::PointingHand);
+                                    if response.clicked() {
+                                        new_selected = Some(device_id.clone());
+                                    }
                                     if response.double_clicked() {
                                         copy_path = Some(device.info.registry_path.clone());
                                     }
                                     if risk == Risk::High {
-                                        widgets::risk_marker(ui, palette.danger).on_hover_text(
-                                            "Storage or display device. Changes can prevent Windows from booting.",
-                                        );
+                                        let marker = widgets::risk_marker(ui, palette.danger)
+                                            .on_hover_text(
+                                                "Storage or display device. Changes can prevent Windows from booting.",
+                                            );
+                                        if marker.clicked() {
+                                            new_selected = Some(device_id.clone());
+                                        }
                                     }
                                 });
 
@@ -210,14 +222,23 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                     } else {
                                         palette.muted
                                     };
-                                    ui.label(
-                                        RichText::new(props::format_irq_compact(&device.info.irq))
-                                            .monospace()
-                                            .size(11.5)
-                                            .color(color),
-                                    )
-                                    .on_hover_text(&device.info.irq_text)
-                                    .on_hover_cursor(CursorIcon::PointingHand);
+                                    let response = ui
+                                        .add(
+                                            egui::Label::new(
+                                                RichText::new(props::format_irq_compact(
+                                                    &device.info.irq,
+                                                ))
+                                                .monospace()
+                                                .size(11.5)
+                                                .color(color),
+                                            )
+                                            .sense(Sense::click()),
+                                        )
+                                        .on_hover_text(&device.info.irq_text)
+                                        .on_hover_cursor(CursorIcon::PointingHand);
+                                    if response.clicked() {
+                                        new_selected = Some(device_id.clone());
+                                    }
                                 });
 
                                 row.col(|ui| {
@@ -226,11 +247,14 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                         admin,
                                         egui::Checkbox::new(&mut device.current.msi, ""),
                                     );
-                                    response.on_hover_text(format!(
+                                    let response = response.on_hover_text(format!(
                                         "Recommended: {}\n{}",
                                         recommendation.msi.label(),
                                         recommendation.reason
                                     ));
+                                    if response.clicked() {
+                                        new_selected = Some(device_id.clone());
+                                    }
                                 });
 
                                 row.col(|ui| {
@@ -242,18 +266,28 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                     } else {
                                         palette.muted
                                     };
-                                    ui.label(RichText::new(modes).size(11.5).color(color))
+                                    let response = ui
+                                        .add(
+                                            egui::Label::new(
+                                                RichText::new(modes).size(11.5).color(color),
+                                            )
+                                            .sense(Sense::click()),
+                                        )
                                         .on_hover_text(
                                             "Interrupt modes reported as supported by the hardware.",
                                         )
                                         .on_hover_cursor(CursorIcon::PointingHand);
+                                    if response.clicked() {
+                                        new_selected = Some(device_id.clone());
+                                    }
                                 });
 
                                 row.col(|ui| {
                                     let mut priority = device.current.priority;
                                     let recommended_priority = device.recommendation().priority;
+                                    let mut priority_clicked = false;
                                     ui.add_enabled_ui(admin, |ui| {
-                                        egui::ComboBox::from_id_salt((
+                                        let combo = egui::ComboBox::from_id_salt((
                                             "priority",
                                             &device.info.instance_id,
                                         ))
@@ -275,8 +309,14 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                                 ui.selectable_value(&mut priority, value, label);
                                             }
                                         });
+                                        if combo.response.clicked() {
+                                            priority_clicked = true;
+                                        }
                                     });
                                     device.current.priority = priority;
+                                    if priority_clicked {
+                                        new_selected = Some(device_id.clone());
+                                    }
                                 });
 
                                 row.col(|ui| {
@@ -299,6 +339,9 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                         edit = edit.text_color(palette.danger);
                                     }
                                     let response = ui.add_enabled(admin, edit);
+                                    if response.clicked() {
+                                        new_selected = Some(device_id.clone());
+                                    }
                                     if response.changed() {
                                         let text = buffer.trim().to_owned();
                                         if text.is_empty() {
@@ -329,19 +372,26 @@ pub fn render(app: &mut MsiApp, ui: &mut Ui, palette: Palette) {
                                 });
 
                                 row.col(|ui| {
-                                    ui.label(
-                                        RichText::new(
-                                            device
-                                                .info
-                                                .max_limit
-                                                .map(|value| value.to_string())
-                                                .unwrap_or_else(|| "—".into()),
+                                    let response = ui
+                                        .add(
+                                            egui::Label::new(
+                                                RichText::new(
+                                                    device
+                                                        .info
+                                                        .max_limit
+                                                        .map(|value| value.to_string())
+                                                        .unwrap_or_else(|| "—".into()),
+                                                )
+                                                .monospace()
+                                                .size(11.5)
+                                                .color(palette.muted),
+                                            )
+                                            .sense(Sense::click()),
                                         )
-                                        .monospace()
-                                        .size(11.5)
-                                        .color(palette.muted),
-                                    )
-                                    .on_hover_cursor(CursorIcon::PointingHand);
+                                        .on_hover_cursor(CursorIcon::PointingHand);
+                                    if response.clicked() {
+                                        new_selected = Some(device_id.clone());
+                                    }
                                 });
 
                                 if row.response().clicked() {
